@@ -1,0 +1,141 @@
+# 管线阈值与打分参数（见详案 4.6 / 4.7）
+scoring:
+  weights:
+    tier: 0.40
+    engagement: 0.20
+    keyword: 0.20
+    vendor: 0.10
+    freshness: 0.10
+  threshold: 45          # 分数 >= 阈值才进入 AI 摘要
+  global_max_per_run: 60 # 单轮全局上限（防 LLM 账单失控）
+  freshness_full_hours: 2
+  freshness_zero_hours: 48
+
+engagement:
+  hn_points: 500
+  hf_likes: 500
+  gh_stars_today: 500
+
+# 关注厂商（命中来源 vendor 或标题/正文关键词时 vendor_signal=1）
+watched_vendors:
+  - OpenAI
+  - Anthropic
+  - Google
+  - DeepMind
+  - DeepSeek
+  - MiniMax
+  - xAI
+  - Grok
+  - Z.ai
+  - Zhipu
+  - GLM
+  - Qwen
+  - Alibaba
+  - Claude
+  - Gemini
+  - GPT
+
+# AI 相关性硬过滤（source tier <= skip_filter_tier_max 的官方源直接跳过此过滤）
+ai_filter:
+  skip_filter_tier_max: 1
+  max_age_days: 7        # 早于 N 天的条目不进入信息流
+  keywords:
+    - ai
+    - llm
+    - gpt
+    - openai
+    - anthropic
+    - claude
+    - gemini
+    - deepmind
+    - deepseek
+    - qwen
+    - minimax
+    - xai
+    - grok
+    - glm
+    - zhipu
+    - model
+    - models
+    - agent
+    - agents
+    - rag
+    - diffusion
+    - transformer
+    - machine learning
+    - neural
+    - huggingface
+    - benchmark
+    - inference
+    - training
+    - multimodal
+    - reasoning
+    - open-source
+    - open source
+    - chatbot
+    - token
+    - tokens
+    - 大模型
+    - 模型
+    - 人工智能
+
+# 高信号词（命中越多 keyword_signal 越高）
+high_signal_keywords:
+  - 发布
+  - 开源
+  - 融资
+  - 收购
+  - 泄露
+  - 突破
+  - 参数
+  - 上线
+  - 降价
+  - 基准
+  - release
+  - releases
+  - launching
+  - launch
+  - introduces
+  - open-source
+  - open source
+  - funding
+  - raises
+  - acquires
+  - acquisition
+  - benchmark
+  - breakthrough
+  - parameter
+  - parameters
+  - pricing
+  - available
+  - preview
+  - update
+  - 更新
+
+llm:
+  concurrency: 5
+  timeout_sec: 90
+  json_mode: true
+  prompt_version: v2
+  # 跨语言/跨事件 LLM 同事件判定
+  llm_dedup:
+    enabled: true
+    max_pairs: 20
+    confidence_threshold: 0.7
+    time_window_hours: 48
+
+# S2.5 正文补全：正文过短的条目抓取原文/README，供长摘要与话题正文使用
+enrichment:
+  enabled: true
+  min_content_chars: 500
+  max_chars: 5000
+  timeout_sec: 8
+  max_workers: 8
+  max_fetches_per_run: 40
+  github_readme: true
+  hf_readme: true
+
+http:
+  user_agent: "Mozilla/5.0 (compatible; AIDailyBot/1.0)"
+  timeout_sec: 20
+  max_workers: 6

@@ -1,0 +1,2 @@
+# SPA 回退：/topic/:id 直接访问也返回 index.html
+/* /index.html 200

@@ -1,0 +1,16 @@
+{
+  "name": "ai-daily-api",
+  "private": true,
+  "version": "1.0.0",
+  "description": "AI Daily Cloudflare Worker API + D1",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute ai-daily --local --file=./schema.sql",
+    "db:remote": "wrangler d1 execute ai-daily --remote --file=./schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

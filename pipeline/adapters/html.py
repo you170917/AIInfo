@@ -1,0 +1,236 @@
+from __future__ import annotations
+
+import re
+from urllib.parse import urljoin, urlsplit
+
+from selectolax.lexbor import LexborHTMLParser
+
+from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, request_with_retry
+from pipeline.clean import canonicalize_url, sha1
+from pipeline.config import HtmlParserConfig, SourceConfig
+from pipeline.models import FetchResult, RawItem, SourceState, utcnow
+
+
+class HtmlAdapter(BaseAdapter):
+    """通用 HTML 列表页 → 详情页抽取适配器（详见详案 4.3）。
+
+    通过 source.parser 配置 CSS 选择器：
+      list_selector      列表页链接选择器；为空时按单页模式处理（整页作为 1 条，内容哈希判重）
+      link_regex         对链接 path 的正则过滤
+      base_url           urljoin 基准
+      title_selector     详情页标题选择器（缺省用 og:title / h1 / <title>）
+      date_selector      详情页日期选择器（缺省用 meta / <time>）
+      content_selector   详情页正文选择器（缺省 article / main / body）
+      max_detail_fetches 单轮最多抓取的新详情页数
+    """
+
+    type_name = "html"
+
+    def fetch(self, source: SourceConfig, state: SourceState, ctx: RunContext) -> FetchResult:
+        parser = source.parser or HtmlParserConfig()
+        errors: list[str] = []
+        if not source.url:
+            return FetchResult(state=state, errors=["缺少 url"])
+        base_url = parser.base_url or source.url
+
+        try:
+            resp = request_with_retry(ctx, source.url, timeout=source.timeout_sec)
+        except Exception as exc:
+            return FetchResult(state=state, errors=[f"列表页请求失败: {type(exc).__name__}: {exc}"])
+        if resp.status_code >= 400:
+            return FetchResult(state=state, errors=[f"列表页 HTTP {resp.status_code}"])
+
+        if not parser.list_selector:
+            return self._fetch_single_page(source, state, ctx, resp.text, base_url, errors)
+
+        tree = LexborHTMLParser(resp.text)
+        list_url = canonicalize_url(source.url)
+        list_path = urlsplit(list_url).path
+        list_netloc = urlsplit(list_url).netloc
+        link_re = re.compile(parser.link_regex) if parser.link_regex else None
+
+        seen_urls: list[str] = list(state.extra.get("seen_urls") or [])
+        seen_set = set(seen_urls)
+        candidates: list[str] = []
+        for a in tree.css(parser.list_selector):
+            href = (a.attributes.get("href") or "").strip()
+            if not href or href.startswith(("#", "mailto:", "javascript:")):
+                continue
+            url = canonicalize_url(urljoin(base_url, href))
+            parts = urlsplit(url)
+            if parts.netloc != list_netloc:
+                continue
+            if parts.path.rstrip("/") == list_path.rstrip("/"):
+                continue
+            if link_re and not link_re.search(parts.path):
+                continue
+            if url in seen_set or url in candidates:
+                continue
+            candidates.append(url)
+
+        limit = min(parser.max_detail_fetches, source.max_items_per_run)
+        first_run = state.last_published_at is None
+        items: list[RawItem] = []
+        consecutive_failures = 0
+        for url in candidates[:limit]:
+            try:
+                detail = request_with_retry(ctx, url, timeout=source.timeout_sec)
+            except Exception as exc:
+                errors.append(f"详情页失败 {url}: {type(exc).__name__}")
+                consecutive_failures += 1
+                if consecutive_failures >= 2:
+                    errors.append("连续 2 个详情页失败，提前中止该源")
+                    break
+                continue
+            if detail.status_code >= 400:
+                errors.append(f"详情页 HTTP {detail.status_code} {url}")
+                consecutive_failures += 1
+                if consecutive_failures >= 2:
+                    break
+                continue
+            consecutive_failures = 0
+            item = self._extract_detail(source, parser, url, detail.text, first_run)
+            if item:
+                items.append(item)
+                seen_urls.append(url)
+                seen_set.add(url)
+
+        new_state = state.model_copy(deep=True)
+        new_state.extra["seen_urls"] = seen_urls[-500:]
+        if items:
+            new_state.last_external_id = items[0].url
+            published = [it.published_at for it in items if it.published_at]
+            if published:
+                newest = max(published)
+                if new_state.last_published_at is None or newest > new_state.last_published_at:
+                    new_state.last_published_at = newest
+        return FetchResult(items=items, state=new_state, errors=errors)
+
+    def _fetch_single_page(
+        self,
+        source: SourceConfig,
+        state: SourceState,
+        ctx: RunContext,
+        html: str,
+        base_url: str,
+        errors: list[str],
+    ) -> FetchResult:
+        parser = source.parser or HtmlParserConfig()
+        item = self._extract_detail(source, parser, source.url or base_url, html, False)
+        if not item:
+            return FetchResult(state=state, errors=errors + ["页面未抽取到内容"])
+        digest = sha1(item.content_text + "|" + item.title)
+        new_state = state.model_copy(deep=True)
+        if state.extra.get("page_hash") == digest:
+            return FetchResult(items=[], state=new_state, errors=errors)
+        new_state.extra["page_hash"] = digest
+        new_state.last_published_at = item.published_at or utcnow()
+        new_state.last_external_id = item.external_id
+        return FetchResult(items=[item], state=new_state, errors=errors)
+
+    def _extract_detail(
+        self,
+        source: SourceConfig,
+        parser: HtmlParserConfig,
+        url: str,
+        html: str,
+        is_backfill: bool,
+    ) -> RawItem | None:
+        tree = LexborHTMLParser(html)
+        title = ""
+        if parser.title_selector:
+            node = tree.css_first(parser.title_selector)
+            if node:
+                title = node.text(strip=True)
+        if not title:
+            for sel in ('meta[property="og:title"]', 'meta[name="twitter:title"]'):
+                node = tree.css_first(sel)
+                if node and node.attributes.get("content"):
+                    title = node.attributes["content"].strip()
+                    break
+        if not title:
+            h1 = tree.css_first("h1")
+            if h1:
+                title = h1.text(strip=True)
+        if not title:
+            t = tree.css_first("title")
+            if t:
+                title = t.text(strip=True)
+        title = title.strip()
+        if not title:
+            return None
+
+        site_name = None
+        og_site = tree.css_first('meta[property="og:site_name"]')
+        if og_site:
+            site_name = (og_site.attributes.get("content") or "").strip() or None
+
+        published_at = None
+        if parser.date_selector:
+            node = tree.css_first(parser.date_selector)
+            if node:
+                published_at = parse_datetime(
+                    node.attributes.get("datetime") or node.attributes.get("content") or node.text(strip=True)
+                )
+        if published_at is None:
+            for sel in (
+                'meta[property="article:published_time"]',
+                'meta[name="article:published_time"]',
+                'meta[name="date"]',
+                'meta[name="pubdate"]',
+                'meta[property="og:published_time"]',
+            ):
+                node = tree.css_first(sel)
+                if node and node.attributes.get("content"):
+                    published_at = parse_datetime(node.attributes["content"])
+                    if published_at:
+                        break
+        if published_at is None:
+            node = tree.css_first("time[datetime]")
+            if node:
+                published_at = parse_datetime(node.attributes.get("datetime"))
+
+        content_text = ""
+        if parser.content_selector:
+            node = tree.css_first(parser.content_selector)
+            if node:
+                content_text = node.text(separator="\n", strip=True)
+        if not content_text:
+            for sel in ("article", "main"):
+                node = tree.css_first(sel)
+                if node and len(node.text(strip=True)) > 80:
+                    content_text = node.text(separator="\n", strip=True)
+                    break
+        if not content_text:
+            for tag in tree.css("script, style, noscript, svg, nav, footer, header"):
+                tag.decompose()
+            body = tree.body or tree.root
+            if body is not None:
+                content_text = body.text(strip=True)
+        if not content_text:
+            desc = tree.css_first('meta[name="description"]') or tree.css_first('meta[property="og:description"]')
+            if desc:
+                content_text = (desc.attributes.get("content") or "").strip()
+
+        # 日期兜底：从正文/标题开头找常见日期（如 DeepSeek 文档 "发布 2026/12/14"、MiniMax "2026.1.23"）
+        if published_at is None:
+            head = content_text[:300]
+            if not head.strip() or len(head.strip()) < 6:
+                head = title[:120]
+            m = re.search(r"(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})", head)
+            if m:
+                published_at = parse_datetime(f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}")
+
+        return RawItem(
+            source_id=source.id,
+            source_type=source.type,
+            external_id=canonicalize_url(url),
+            url=url,
+            title=title,
+            author=site_name or source.name,
+            published_at=published_at,
+            fetched_at=utcnow(),
+            content_text=content_text or title,
+            is_backfill=is_backfill,
+            extra={"site_name": site_name},
+        )

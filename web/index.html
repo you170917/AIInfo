@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f5f7">
+  <meta name="description" content="AI Daily — 中文互联网高信噪比的 AI 圈每日简报">
+  <title>AI Daily</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23111'/%3E%3Ctext x='32' y='42' font-size='30' font-weight='700' text-anchor='middle' fill='%23fff' font-family='Arial'%3EAI%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="topbar-slot"></div>
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="drawer" class="drawer" aria-hidden="true" aria-label="菜单">
+    <div class="drawer-head">
+      <div class="drawer-title">AI Daily</div>
+      <button id="drawer-close" class="icon-btn" aria-label="关闭菜单">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-label">标签筛选</div>
+      <div id="drawer-tags" class="drawer-tags"><span class="muted">加载中…</span></div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-label">关于</div>
+      <p class="drawer-text">AI Daily 是中文互联网高信噪比的 AI 圈每日简报：自动抓取主流大模型厂商官方渠道、X、Hacker News、GitHub Trending 与 HuggingFace，去重后用 AI 生成卡片摘要与话题正文。点击卡片可查看话题详情与话题追踪。</p>
+    </div>
+    <div class="drawer-section drawer-links">
+      <a href="/" data-close-drawer>信息流</a>
+      <a href="#" id="drawer-subscribe">订阅每日简报（即将上线）</a>
+      <a href="#" id="drawer-group">加入交流群（即将上线）</a>
+    </div>
+  </aside>
+
+  <main id="app" class="app" aria-live="polite"></main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/config.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

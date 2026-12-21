@@ -1,0 +1,97 @@
+import pytest
+
+from pipeline.config import (
+    ConfigError,
+    SourcesFile,
+    validate_source_dict,
+    validate_tags_dict,
+)
+from pipeline.adapters import ADAPTERS
+
+
+def test_validate_source_ok():
+    raw = {"id": "my_rss", "name": "My RSS", "type": "rss", "url": "https://example.com/feed.xml", "tier": 1}
+    assert validate_source_dict(raw, set(ADAPTERS)) == []
+
+
+def test_validate_source_errors():
+    errors = validate_source_dict({"id": "Bad-ID", "name": "", "type": "nope", "tier": 9}, set(ADAPTERS))
+    joined = "\n".join(errors)
+    assert "id" in joined
+    assert "name" in joined
+    assert "未知 type" in joined
+    assert "tier" in joined
+
+
+def test_validate_source_requires_type_fields():
+    assert any("url" in e for e in validate_source_dict({"id": "a", "name": "A", "type": "rss"}, set(ADAPTERS)))
+    assert any("handle" in e for e in validate_source_dict({"id": "b", "name": "B", "type": "x_account"}, set(ADAPTERS)))
+    assert any(
+        "endpoint" in e
+        for e in validate_source_dict({"id": "c", "name": "C", "type": "huggingface"}, set(ADAPTERS))
+    )
+
+
+def test_validate_source_unknown_field_rejected():
+    raw = {"id": "a", "name": "A", "type": "rss", "url": "https://example.com/rss", "typo_field": 1}
+    errors = validate_source_dict(raw, set(ADAPTERS))
+    assert any("typo_field" in e or "extra" in e for e in errors)
+
+
+def test_project_sources_yaml_is_valid():
+    from pipeline.config import load_sources_file
+
+    sf = load_sources_file()
+    assert isinstance(sf, SourcesFile)
+    ids = [s.id for s in sf.sources]
+    assert len(ids) == len(set(ids))
+    for expected in ("openai_blog", "anthropic_blog", "deepseek_news", "minimax_news", "xai_news", "x_dario", "hn_front", "gh_trending", "hf_models"):
+        assert expected in ids
+
+
+def _tags_raw(**overrides):
+    data = {
+        "version": 1,
+        "tags": [
+            {"key": "模型发布", "enabled": True},
+            {"key": "其他", "enabled": True, "fallback": True},
+        ],
+        "aliases": {},
+    }
+    data.update(overrides)
+    return data
+
+
+def test_tags_valid():
+    assert validate_tags_dict(_tags_raw()) == []
+
+
+def test_tags_fallback_exactly_one():
+    data = _tags_raw()
+    data["tags"][0]["fallback"] = True
+    errors = validate_tags_dict(data)
+    assert any("fallback" in e for e in errors)
+
+
+def test_tags_duplicate_and_alias():
+    data = _tags_raw(aliases={"旧": "不存在"})
+    data["tags"].append({"key": "模型发布", "enabled": True})
+    errors = validate_tags_dict(data)
+    joined = "\n".join(errors)
+    assert "重复" in joined
+    assert "aliases" in joined
+
+
+def test_tags_too_long():
+    data = _tags_raw()
+    data["tags"][0]["key"] = "这是一个超过八个字的标签名字"
+    errors = validate_tags_dict(data)
+    assert any("8" in e for e in errors)
+
+
+def test_project_tags_yaml_has_nine_enabled():
+    from pipeline.config import load_tags_file
+
+    tags = load_tags_file()
+    assert len(tags.enabled_keys()) == 9
+    assert tags.fallback_key() == "其他"

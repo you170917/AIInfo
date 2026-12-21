@@ -1,0 +1,310 @@
+version: 1
+
+# ============================================================
+# 信源注册表（增删入口①：直接改本文件；也可用 CLI）
+#   python -m pipeline sources list
+#   python -m pipeline sources validate
+#   python -m pipeline sources add --id xxx --type rss --url ... --name ... --tier 0
+#   python -m pipeline sources disable xxx / enable xxx / remove xxx
+# 详见《设计方案v1.0-详案.md》第三节
+# ============================================================
+
+defaults:
+  enabled: true
+  fetch_interval_min: 60
+  timeout_sec: 20
+  max_items_per_run: 20
+
+# X（Twitter）数据源：SocialData 按量只读 API（$0.0002/条推文）
+# 合并全部启用账号为一条 search 查询 + since_time 增量，只为新推文付费；
+# 密钥来自环境变量 SOCIALDATA_API_KEY（见详案 2.3）
+x_provider:
+  type: socialdata      # none | socialdata | third_party | rsshub | official
+  monthly_budget_usd: 10
+  max_requests_per_run: 3      # 每轮最多翻页 3 次（约 60 条）
+  max_tweets_per_run: 80
+  first_run_lookback_hours: 24
+
+llm:
+  model: deepseek-flash            # 可被环境变量 LLM_MODEL / MODEL 覆盖
+  fallback_model: ""
+  temperature: 0.2
+  max_output_tokens: 2000          # 输出含卡片摘要 + 话题正文（250-500 字），需留足预算
+  extra_body:
+    thinking: { type: disabled }   # 信息摘要任务无需深度思考，关闭后更快更省；如换模型不支持请清空此项
+
+tags_config: config/tags.yaml
+
+sources:
+  # ---------------- 厂商官方博客 / 新闻页（T0） ----------------
+  - id: openai_blog
+    name: "OpenAI News"
+    type: rss
+    url: "https://openai.com/news/rss.xml"
+    vendor: "OpenAI"
+    tier: 0
+    max_items_per_run: 10
+
+  - id: anthropic_blog
+    name: "Anthropic News"
+    type: html
+    url: "https://www.anthropic.com/news"
+    vendor: "Anthropic"
+    tier: 0
+    max_items_per_run: 8
+    parser:
+      base_url: "https://www.anthropic.com"
+      list_selector: "a[href^='/news/']"
+      link_regex: "^/news/(?!(?:announcements|features|risk-report-updates|security|partnerships|product|policy|safeguards)/?$)[^/?#]+/?$"
+      date_selector: "time"
+      max_detail_fetches: 8
+
+  - id: deepseek_news
+    name: "DeepSeek News / Updates"
+    type: html
+    url: "https://api-docs.deepseek.com/zh-cn/updates/"
+    vendor: "DeepSeek"
+    tier: 0
+    max_items_per_run: 5
+    parser:
+      base_url: "https://api-docs.deepseek.com"
+      list_selector: "a[href^='/zh-cn/news/']"
+      link_regex: "^/zh-cn/news/[^/?#]+/?$"
+      max_detail_fetches: 5
+
+  - id: google_ai_blog
+    name: "Google AI Blog"
+    type: rss
+    url: "https://blog.google/technology/ai/rss/"
+    vendor: "Google"
+    tier: 0
+    max_items_per_run: 10
+
+  - id: google_deepmind_blog
+    name: "Google DeepMind News"
+    type: rss
+    url: "https://deepmind.google/blog/rss.xml"
+    vendor: "Google DeepMind"
+    tier: 0
+    max_items_per_run: 10
+
+  - id: minimax_news
+    name: "MiniMax News"
+    type: html
+    url: "https://www.minimax.io/news"
+    vendor: "MiniMax"
+    tier: 0
+    max_items_per_run: 8
+    parser:
+      base_url: "https://www.minimax.io"
+      list_selector: "a[href^='/news/']"
+      link_regex: "^/news/[^/?#]+/?$"
+      max_detail_fetches: 8
+
+  - id: xai_news
+    name: "xAI News"
+    type: html
+    url: "https://x.ai/news"
+    vendor: "xAI"
+    tier: 0
+    timeout_sec: 8
+    max_items_per_run: 8
+    parser:
+      base_url: "https://x.ai"
+      list_selector: "a[href^='/news/']"
+      link_regex: "^/news/[^/?#]+/?$"
+      max_detail_fetches: 8
+
+  - id: zai_docs
+    name: "Z.ai Release Notes"
+    type: html
+    url: "https://docs.z.ai/release-notes/new-released"
+    vendor: "Z.ai"
+    tier: 0
+    # 单页更新日志，M0 暂未适配分条解析；可通过官方 X 源 x_zai 覆盖，待补解析器后启用
+    enabled: false
+    max_items_per_run: 5
+    options:
+      mode: page
+
+  - id: qwen_blog
+    name: "Qwen Blog"
+    type: rss
+    url: "https://qwenlm.github.io/blog/index.xml"
+    vendor: "Qwen"
+    tier: 0
+    max_items_per_run: 8
+
+  # ---------------- 厂商负责人 / 官方 X 账号（T0 / T1） ----------------
+  # 未配置 X Provider 前统一 enabled: false；配置好后逐个打开
+  - id: x_openai
+    name: "OpenAI (@OpenAI)"
+    type: x_account
+    handle: "OpenAI"
+    vendor: "OpenAI"
+    tier: 0
+    enabled: true
+
+  - id: x_sama
+    name: "Sam Altman (@sama)"
+    type: x_account
+    handle: "sama"
+    vendor: "OpenAI"
+    tier: 1
+    enabled: true
+    max_items_per_run: 20
+
+  - id: x_anthropic
+    name: "Anthropic (@AnthropicAI)"
+    type: x_account
+    handle: "AnthropicAI"
+    vendor: "Anthropic"
+    tier: 0
+    enabled: true
+
+  - id: x_dario
+    name: "Dario Amodei (@DarioAmodei)"
+    type: x_account
+    handle: "DarioAmodei"
+    vendor: "Anthropic"
+    tier: 1
+    enabled: true
+    max_items_per_run: 20
+
+  - id: x_deepseek
+    name: "DeepSeek (@deepseek_ai)"
+    type: x_account
+    handle: "deepseek_ai"
+    vendor: "DeepSeek"
+    tier: 0
+    enabled: true
+
+  - id: x_googleai
+    name: "Google AI (@GoogleAI)"
+    type: x_account
+    handle: "GoogleAI"
+    vendor: "Google"
+    tier: 0
+    enabled: true
+
+  - id: x_deepmind
+    name: "Google DeepMind (@GoogleDeepMind)"
+    type: x_account
+    handle: "GoogleDeepMind"
+    vendor: "Google DeepMind"
+    tier: 0
+    enabled: true
+
+  - id: x_demishassabis
+    name: "Demis Hassabis (@demishassabis)"
+    type: x_account
+    handle: "demishassabis"
+    vendor: "Google DeepMind"
+    tier: 1
+    enabled: true
+    max_items_per_run: 20
+
+  - id: x_minimax
+    name: "MiniMax (@MiniMax_AI)"
+    type: x_account
+    handle: "MiniMax_AI"
+    vendor: "MiniMax"
+    tier: 0
+    enabled: true
+
+  - id: x_xai
+    name: "xAI (@xai)"
+    type: x_account
+    handle: "xai"
+    vendor: "xAI"
+    tier: 0
+    enabled: true
+
+  - id: x_elonmusk
+    name: "Elon Musk (@elonmusk)"
+    type: x_account
+    handle: "elonmusk"
+    vendor: "xAI"
+    tier: 1
+    enabled: false          # 噪音大，默认关闭
+    max_items_per_run: 20
+
+  - id: x_zai
+    name: "Z.ai (@Zai_org)"
+    type: x_account
+    handle: "Zai_org"
+    vendor: "Z.ai"
+    tier: 0
+    enabled: true
+
+  - id: x_qwen
+    name: "Qwen (@Alibaba_Qwen)"
+    type: x_account
+    handle: "Alibaba_Qwen"
+    vendor: "Qwen"
+    tier: 0
+    enabled: true
+
+  # ---------------- 社区榜单（T2 / T3） ----------------
+  - id: hn_front
+    name: "Hacker News Front Page"
+    type: hn
+    vendor: "HackerNews"
+    tier: 2
+    max_items_per_run: 20
+    options:
+      mode: front_page
+      min_points: 30
+      require_ai_keywords: true
+      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "Grok", "GLM", "agent", "model", "diffusion", "transformer", "RAG", "MCP", "Hugging Face"]
+
+  - id: hn_ai_search
+    name: "Hacker News AI Stories"
+    type: hn
+    vendor: "HackerNews"
+    tier: 3
+    max_items_per_run: 15
+    options:
+      mode: ai_search
+      min_points: 10
+      lookback_hours: 1
+      lookback_hours_first_run: 12
+      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "xAI", "Grok", "GLM", "agent", "RAG", "diffusion"]
+
+  - id: gh_trending
+    name: "GitHub Trending"
+    type: github_trending
+    vendor: "GitHub"
+    tier: 2
+    max_items_per_run: 15
+    options:
+      since: daily
+      ai_keywords: ["llm", "agent", "ai", "rag", "diffusion", "transformer", "gpt", "model", "mcp", "voice", "vision", "machine learning", "neural", "deep learning", "openai", "claude", "gemini", "deepseek", "qwen"]
+      fallback_min_stars: 200
+      fallback_days: 7
+      fallback_keywords: ["llm", "ai agent", "machine learning"]
+
+  - id: hf_models
+    name: "HuggingFace Trending Models"
+    type: huggingface
+    vendor: "HuggingFace"
+    tier: 2
+    max_items_per_run: 10
+    options:
+      endpoint: models
+      limit: 30
+      min_trending_score: 10
+      min_likes: 50
+      # 降噪：过滤第三方量化/衍生版本，只保留原始模型发布（可按需增删）
+      exclude_keywords: ["gguf", "awq", "gptq", "exl2", "mlx", "uncensored", "abliterated", "quantized", "fp8", "int4", "int8"]
+
+  - id: hf_papers
+    name: "HuggingFace Daily Papers"
+    type: huggingface
+    vendor: "HuggingFace"
+    tier: 2
+    fetch_interval_min: 1440
+    max_items_per_run: 10
+    options:
+      endpoint: daily_papers
+      limit: 20

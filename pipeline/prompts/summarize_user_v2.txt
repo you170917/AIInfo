@@ -1,0 +1,7 @@
+来源：{source_name}（层级 T{tier}）
+发布时间：{published_at}
+标题：{title}
+正文/素材（可能已截断）：
+{content}
+互动数据：{metrics}
+请输出卡片摘要 summary_zh 与话题正文 detail_zh。

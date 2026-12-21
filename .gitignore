@@ -1,0 +1,32 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# outputs
+output/
+*.log
+
+# os / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# node
+node_modules/
+.wrangler/
+web/dist/
+
+# wrangler local secrets
+.dev.vars
+
+# 本地会话记录
+claude记录.txt

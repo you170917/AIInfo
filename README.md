@@ -1,2 +1,130 @@
-# AIInfo
-AIInfo
+# AI Daily — 极简 AI 垂直信息流
+
+设计文档与参考图（`docs/`）：
+- [docs/设计方案v1.0.md](docs/设计方案v1.0.md) — 产品方案
+- [docs/设计方案v1.0-详案.md](docs/设计方案v1.0-详案.md) — 详细设计（数据管线、信源体系、增删入口、UI 与交互详设）
+- [docs/参考图1.png](docs/参考图1.png) — 信息流悬浮卡片参考
+- [docs/参考图2.jpg](docs/参考图2.jpg) — 话题详情页参考
+
+当前阶段：**M2 + M3 已实现**
+- **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每小时运行（`.github/workflows/pipeline.yml`）+ SocialData X 数据源；
+- **M3**：`/api/news`、`/api/news/:id`、`/api/tags` + Web/H5 前端（`web/`，悬浮卡片流 + 话题详情页 + 话题追踪），部署到 Cloudflare Pages；
+- **内容**：卡片摘要 `summary_zh`（2-4 句 100-160 字）+ 话题正文 `detail_zh`（4-8 句 250-500 字）+ 高亮词 `highlights`；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
+
+## 管线运行模式
+
+| 条件 | 行为 |
+|---|---|
+| 未配置 `WORKER_BASE_URL` / `INTERNAL_TOKEN`，或加 `--dry-run` | 本地 dry-run：只采集、摘要并在终端打印，不写数据库 |
+| 配置了上述两个环境变量（GitHub Actions 中通过 Secrets 注入） | 同步信源 → 抓取 → 摘要 → 写入 Worker/D1 → 更新信源健康与运行记录 |
+
+```bash
+pip install -r requirements.txt          # Python 3.12+
+python -m pipeline sources validate      # 校验 sources/tags/pipeline 配置
+python -m pipeline run                   # 本地无 Worker 配置时自动 dry-run
+python -m pipeline run --only hf_papers --dry-run --limit 5
+python -m pipeline run --ignore-interval # 忽略 fetch_interval_min 强制抓所有启用源
+python -m pytest -q                      # 67 个离线单测
+```
+
+`.env` 常用变量（参考 `.env.example`）：`DEEPSEEK_API_KEY`、`BASE_URL_OPENAI`、`MODEL`、`SOCIALDATA_API_KEY`、`WORKER_BASE_URL`、`INTERNAL_TOKEN`。本地访问 HuggingFace 慢时可设 `HF_ENDPOINT=https://hf-mirror.com`。
+
+## Cloudflare Worker API（`workers/`）
+
+| 路径 | 鉴权 | 说明 |
+|---|---|---|
+| `GET /api/news?limit=20&cursor=&tag=&vendor=&since=` | 无 | 卡片流分页（含 `summary`、`related_count`、`is_ad`） |
+| `GET /api/news/:id` | 无 | 话题详情（`detail`、`highlights`、`source` 链接卡片、`timeline` 话题追踪） |
+| `GET /api/tags` | 无 | 标签与条目计数 |
+| `POST /api/internal/sources/sync` | `INTERNAL_TOKEN` | 同步 YAML 信源并返回运行态信源 + 增量状态 |
+| `POST /api/internal/items/batch` | `INTERNAL_TOKEN` | 批量 upsert items + item_links |
+| `POST /api/internal/source-health`、`/api/internal/runs` | `INTERNAL_TOKEN` | 更新信源健康 / source_state / 运行记录 |
+| `GET/POST/PATCH/DELETE /api/admin/sources[/:id]` | `ADMIN_TOKEN` | 远程增删改信源（软删/`?hard=1` 硬删 admin 源）+ 审计 |
+
+**本地开发 Worker**：
+
+```bash
+cd workers
+npm install
+npx wrangler d1 execute ai-daily --local --file=./schema.sql
+# .dev.vars 放 INTERNAL_TOKEN / ADMIN_TOKEN（已 gitignore）
+npx wrangler dev --local --port 8787
+```
+
+**部署（需 `wrangler login` 或 `CLOUDFLARE_API_TOKEN`）**：
+
+```bash
+cd workers
+npx wrangler d1 create ai-daily                      # 把 database_id 填入 wrangler.toml
+npx wrangler d1 execute ai-daily --remote --file=./schema.sql
+npx wrangler secret put INTERNAL_TOKEN               # 与 GitHub Secret 保持一致
+npx wrangler secret put ADMIN_TOKEN
+npx wrangler deploy                                  # 得到 https://ai-daily-api.<subdomain>.workers.dev
+
+cd ../web
+# 把 Worker 地址写入 web/config.js 的 window.AI_DAILY_API_BASE
+npx wrangler pages project create ai-daily --production-branch main
+npx wrangler pages deploy . --project-name ai-daily --branch main   # 得到 https://ai-daily.pages.dev
+```
+
+## Web/H5 前端（`web/`）
+
+无构建依赖的静态 SPA（原生 ES2020 + CSS），可直接由 Cloudflare Pages 托管：
+- `/`：悬浮卡片信息流（标题、多句摘要 4 行截断、`N 家媒体报道`、标签、分享、骨架屏、无限滚动、抽屉标签筛选）
+- `/topic/:id`：话题详情页（返回、长标题、正文高亮、收藏/分享、来源链接卡片、话题追踪时间线）
+- 本地预览：`python -m http.server 8788`（`web/` 目录），打开 `http://127.0.0.1:8788/?api=http://127.0.0.1:8787`（把 `api` 参数指向本地 Worker）。
+
+## 信源管理（增删入口）
+
+```bash
+python -m pipeline sources list
+python -m pipeline sources validate
+python -m pipeline sources test deepseek_news
+python -m pipeline sources add --id x_karpathy --name "Andrej Karpathy" \
+    --type x_account --handle karpathy --vendor Independent --tier 1 --disabled
+python -m pipeline sources disable x_elonmusk
+python -m pipeline sources enable  x_zai
+python -m pipeline sources remove  x_karpathy
+```
+
+配置文件 `config/sources.yaml`（推荐，带注释与 review）。YAML 是声明基线；线上可通过管理 API 临时增删/停用（写入 D1 `override_status`，YAML 同步不会覆盖）。
+
+### X（Twitter）数据源：SocialData
+
+`config/sources.yaml` 中 `x_provider.type: socialdata`，密钥来自 `SOCIALDATA_API_KEY`（$0.0002/条推文）。Provider 将全部启用的 X 账号合并为一条 search 查询，并用 `since_time` 只拉上次之后的新推文以控制成本；每轮最多翻页 `max_requests_per_run` 次、最多 `max_tweets_per_run` 条。[@elonmusk](https://x.com/elonmusk) 默认停用，其余 12 个官方/负责人账号默认启用。SocialData 搜索偶发 500（不扣费）时自动回退一次 `Top` 并本地按时间过滤；失败不影响其他信源。
+
+## 目录
+
+```
+docs/              设计方案 + 参考图
+config/            sources.yaml（信源） tags.yaml（标签） pipeline.yaml（阈值/权重/正文补全）
+pipeline/
+  adapters/        rss / html / hn / github_trending / huggingface / x_account
+  x_providers/     socialdata（批量增量）/ third_party / rsshub
+  dedup/           simhash、本地聚类、LLM 跨语言同事件判定
+  prompts/         摘要 Prompt v2（卡片摘要 + 话题正文 + 高亮）、去重 Prompt
+  clean.py enrich.py score.py summarize.py llm_client.py run.py cli.py
+  d1_client.py     Worker 内部 API 客户端（M2）
+  sources_tool.py  YAML 文本级增删改（保留注释）
+  tags.py          标签枚举管理
+workers/           Cloudflare Worker（src/index.js）+ D1 schema + wrangler.toml
+web/               Cloudflare Pages 前端（index.html / styles.css / app.js / config.js / _redirects）
+.github/workflows/ pipeline.yml（每小时管线）+ ci.yml（测试）
+tests/             67 个离线单测
+output/            本地产物（已忽略）
+```
+
+## 信源/标签管理补充
+
+```bash
+python -m pipeline.tags list
+python -m pipeline.tags add "行业人事" --desc "招聘与团队动态"
+python -m pipeline.tags disable "其他"   # 注意：必须恰好保留一个 fallback 标签
+```
+
+## 后续（M4）
+
+- 管理 API 已具备（`/api/admin/sources`），可补一个简易管理页或脚本入口
+- TG / Newsletter / 小红书日报图分发
+- 广告卡片运营位（`items.is_ad=1` / `ad_payload_json`）
+- 汇率/费用记账、`llm_cache` 接入、D1 90 天清理任务

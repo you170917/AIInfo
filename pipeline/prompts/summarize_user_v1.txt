@@ -1,0 +1,6 @@
+来源：{source_name}（层级 T{tier}）
+发布时间：{published_at}
+标题：{title}
+正文/推文：
+{content}
+互动数据：{metrics}

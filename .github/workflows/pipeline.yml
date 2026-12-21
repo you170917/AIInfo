@@ -1,0 +1,65 @@
+name: ai-daily-pipeline
+
+on:
+  schedule:
+    # 每小时 UTC 第 7 分（GitHub 定时任务可能有数分钟延迟，属正常）
+    - cron: "7 * * * *"
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "只跑指定 source_id（逗号分隔，可空）"
+        required: false
+        default: ""
+      dry_run:
+        description: "只预览不写库"
+        type: boolean
+        default: false
+      ignore_interval:
+        description: "忽略抓取间隔，强制抓取全部启用信源"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-daily-pipeline
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Validate config
+        run: python -m pipeline sources validate
+
+      - name: Run pipeline
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          WORKER_BASE_URL: ${{ secrets.WORKER_BASE_URL }}
+          INTERNAL_TOKEN: ${{ secrets.INTERNAL_TOKEN }}
+          SOCIALDATA_API_KEY: ${{ secrets.SOCIALDATA_API_KEY }}
+          HF_ENDPOINT: ${{ secrets.HF_ENDPOINT }}
+          GITHUB_TOKEN: ${{ github.token }}
+          INPUT_SOURCE: ${{ inputs.source }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_IGNORE_INTERVAL: ${{ inputs.ignore_interval }}
+        run: |
+          ARGS=()
+          if [ -n "$INPUT_SOURCE" ]; then ARGS+=(--only "$INPUT_SOURCE"); fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then ARGS+=(--dry-run); fi
+          if [ "$INPUT_IGNORE_INTERVAL" = "true" ]; then ARGS+=(--ignore-interval); fi
+          python -m pipeline run "${ARGS[@]}"

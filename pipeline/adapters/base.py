@@ -1,0 +1,132 @@
+from __future__ import annotations
+
+import re
+import time
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from typing import Any
+
+import httpx
+
+from pipeline.config import PipelineConfig, SourceConfig, XProviderConfig
+from pipeline.models import FetchResult, SourceState
+
+
+@dataclass
+class RunContext:
+    client: httpx.Client
+    config: PipelineConfig
+    now: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    env: dict[str, str] = field(default_factory=dict)
+    x_provider_config: XProviderConfig = field(default_factory=XProviderConfig)
+
+
+class BaseAdapter(ABC):
+    type_name: str = ""
+
+    @abstractmethod
+    def fetch(self, source: SourceConfig, state: SourceState, ctx: RunContext) -> FetchResult:
+        """返回本次新增的 RawItem 列表和新状态。单源失败用 errors 返回，不要拖垮整轮。"""
+
+
+def parse_datetime(value: Any) -> datetime | None:
+    """宽松解析各种时间表示，统一成带时区的 UTC datetime。"""
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    if isinstance(value, (int, float)):
+        try:
+            return datetime.fromtimestamp(float(value), tz=timezone.utc)
+        except (ValueError, OSError, OverflowError):
+            return None
+    if isinstance(value, time.struct_time):
+        return datetime(*value[:6], tzinfo=timezone.utc)
+    if isinstance(value, (tuple, list)) and len(value) >= 6:
+        try:
+            return datetime(*[int(x) for x in value[:6]], tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            return None
+    text = str(value).strip()
+    if not text:
+        return None
+    # ISO8601（兼容 Z 后缀与毫秒）
+    try:
+        iso = text.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(iso)
+        return dt.astimezone(timezone.utc) if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        pass
+    # RFC 2822（RSS 常见）
+    try:
+        dt = parsedate_to_datetime(text)
+        if dt is not None:
+            return dt.astimezone(timezone.utc) if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError, IndexError):
+        pass
+    # 纯日期 YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD / YYYY年M月D日
+    m = re.match(r"^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})", text)
+    if m:
+        try:
+            return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=timezone.utc)
+        except ValueError:
+            return None
+    return None
+
+
+def build_keyword_matcher(keywords: list[str]):
+    """英文关键词做词边界匹配（"ai" 不会命中 "email"），中文关键词直接子串匹配。"""
+    patterns = []
+    for kw in keywords:
+        kw = (kw or "").strip()
+        if not kw:
+            continue
+        escaped = re.escape(kw.lower())
+        if re.fullmatch(r"[a-z0-9][a-z0-9 .\-+]*", kw.lower()):
+            patterns.append(rf"(?<![a-z0-9]){escaped}(?![a-z0-9])")
+        else:
+            patterns.append(escaped)
+    if not patterns:
+        return lambda _text: False
+    regex = re.compile("|".join(patterns), re.IGNORECASE)
+
+    def match(text: str | None) -> bool:
+        return bool(text and regex.search(text))
+
+    match.regex = regex  # type: ignore[attr-defined]
+    return match
+
+
+def request_with_retry(
+    ctx: RunContext,
+    url: str,
+    *,
+    params: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: float | None = None,
+    retries: int = 2,
+) -> httpx.Response:
+    """GET + 指数退避重试（网络错误 / 429 / 5xx）。"""
+    last_exc: Exception | None = None
+    timeout = timeout or float(ctx.config.http.timeout_sec)
+    for attempt in range(retries + 1):
+        try:
+            resp = ctx.client.get(url, params=params, headers=headers, timeout=timeout)
+            if resp.status_code == 429 or resp.status_code >= 500:
+                if attempt < retries:
+                    retry_after = resp.headers.get("Retry-After")
+                    delay = float(retry_after) if retry_after and retry_after.isdigit() else 2 * (2**attempt)
+                    time.sleep(min(delay, 10))
+                    continue
+            return resp
+        except httpx.HTTPError as exc:
+            last_exc = exc
+            if attempt < retries:
+                time.sleep(2 * (2**attempt))
+                continue
+            raise
+    if last_exc:
+        raise last_exc
+    raise RuntimeError("unreachable")

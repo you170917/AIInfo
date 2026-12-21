@@ -1,0 +1,275 @@
+import httpx
+import pytest
+
+from pipeline.adapters import ADAPTERS, RunContext
+from pipeline.adapters.github_trending import GithubTrendingAdapter
+from pipeline.adapters.hn import HnAdapter
+from pipeline.adapters.html import HtmlAdapter
+from pipeline.adapters.huggingface import HuggingfaceAdapter
+from pipeline.adapters.rss import RssAdapter
+from pipeline.adapters.x_account import XAccountAdapter
+from pipeline.config import HtmlParserConfig, PipelineConfig, SourceConfig
+from pipeline.models import SourceState
+
+GH_HTML = """
+<html><body>
+<article class="Box-row">
+  <h2><a href="/acme/awesome-llm">acme / awesome-llm</a></h2>
+  <p>An open-source LLM agent toolkit.</p>
+  <span itemprop="programmingLanguage">Python</span>
+  <a href="/acme/awesome-llm/stargazers">1,234</a>
+  <span class="d-inline-block float-sm-right">56 stars today</span>
+</article>
+<article class="Box-row">
+  <h2><a href="/cook/recipes">cook / recipes</a></h2>
+  <p>Recipe collection for home cooking.</p>
+  <span class="d-inline-block float-sm-right">12 stars today</span>
+</article>
+</body></html>
+"""
+
+RSS_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+  <title>Example Feed</title>
+  <item>
+    <title>OpenAI releases new model</title>
+    <link>https://example.com/news/new-model</link>
+    <guid>https://example.com/news/new-model</guid>
+    <pubDate>Mon, 14 Dec 2026 18:00:00 GMT</pubDate>
+    <description>&lt;p&gt;A &lt;b&gt;new&lt;/b&gt; model.&lt;/p&gt;</description>
+  </item>
+  <item>
+    <title>Older post</title>
+    <link>https://example.com/news/older</link>
+    <guid>https://example.com/news/older</guid>
+    <pubDate>Mon, 01 Dec 2026 18:00:00 GMT</pubDate>
+    <description>old</description>
+  </item>
+</channel></rss>
+"""
+
+LIST_HTML = """
+<html><body>
+  <a href="/news/item-a">Item A</a>
+  <a href="/news/item-b">Item B</a>
+  <a href="/news/announcements">Announcements</a>
+  <a href="/other/page">Other</a>
+  <a href="/news/item-a">dup</a>
+</body></html>
+"""
+
+DETAIL_HTML = """
+<html><head>
+<meta property="og:title" content="Big Model Release">
+<meta property="og:site_name" content="Example">
+</head><body>
+<h1>Big Model Release</h1>
+<time datetime="2026-12-14T10:00:00Z">Dec 14</time>
+<article>This is the article body with enough text to be extracted properly by the parser for testing. <p>More details here.</p></article>
+</body></html>
+"""
+
+HN_JSON = {
+    "hits": [
+        {
+            "objectID": "1",
+            "title": "New LLM benchmark released",
+            "url": "https://example.com/bench",
+            "points": 120,
+            "num_comments": 30,
+            "created_at_i": 1797240000,
+            "author": "alice",
+        },
+        {
+            "objectID": "2",
+            "title": "Cooking recipes for winter",
+            "url": "https://example.com/food",
+            "points": 200,
+            "num_comments": 10,
+            "created_at_i": 1797240001,
+            "author": "bob",
+        },
+        {"objectID": "3", "title": "Low score LLM post", "url": None, "points": 5, "num_comments": 1, "created_at_i": 1797240002},
+    ]
+}
+
+HF_JSON = [
+    {"id": "deepseek-ai/DeepSeek-V4.1-Flash", "likes": 800, "downloads": 10000, "trendingScore": 500, "pipeline_tag": "text-generation", "tags": ["transformers"]},
+    {"id": "tiny/unpopular", "likes": 2, "downloads": 1, "trendingScore": 1, "pipeline_tag": "text-generation", "tags": []},
+]
+
+
+def make_ctx(handler, **kw) -> RunContext:
+    client = httpx.Client(transport=httpx.MockTransport(handler), follow_redirects=True)
+    return RunContext(client=client, config=PipelineConfig(**kw))
+
+
+def test_github_trending_parses_and_filters():
+    def handler(request):
+        return httpx.Response(200, text=GH_HTML)
+
+    src = SourceConfig(
+        id="gh_trending",
+        name="GitHub Trending",
+        type="github_trending",
+        url="https://github.com/trending?since=daily",
+        tier=2,
+        options={"ai_keywords": ["llm", "agent", "ai"]},
+    )
+    result = GithubTrendingAdapter().fetch(src, SourceState(source_id=src.id), make_ctx(handler))
+    assert result.errors == []
+    assert len(result.items) == 1
+    it = result.items[0]
+    assert it.external_id == "acme/awesome-llm"
+    assert it.metrics == {"stars_total": 1234, "stars_today": 56}
+    assert it.url == "https://github.com/acme/awesome-llm"
+
+
+def test_github_trending_skips_recent_seen():
+    def handler(request):
+        return httpx.Response(200, text=GH_HTML)
+
+    src = SourceConfig(
+        id="gh_trending",
+        name="GitHub Trending",
+        type="github_trending",
+        url="https://github.com/trending?since=daily",
+        options={"ai_keywords": ["llm"]},
+    )
+    ctx = make_ctx(handler)
+    first = GithubTrendingAdapter().fetch(src, SourceState(source_id=src.id), ctx)
+    assert len(first.items) == 1
+    second = GithubTrendingAdapter().fetch(src, first.state, ctx)
+    assert second.items == []
+
+
+def test_rss_adapter_basic():
+    def handler(request):
+        return httpx.Response(200, content=RSS_XML.encode("utf-8"), headers={"etag": '"abc"'})
+
+    src = SourceConfig(id="feed", name="Feed", type="rss", url="https://example.com/rss", tier=0, max_items_per_run=10)
+    result = RssAdapter().fetch(src, SourceState(source_id="feed"), make_ctx(handler))
+    assert result.errors == []
+    assert len(result.items) == 2
+    newest = result.items[0]
+    assert newest.title == "OpenAI releases new model"
+    assert newest.is_backfill is True
+    assert result.state.etag == '"abc"'
+    assert result.state.last_published_at.year == 2026
+
+
+def test_rss_not_modified():
+    def handler(request):
+        return httpx.Response(304)
+
+    src = SourceConfig(id="feed", name="Feed", type="rss", url="https://example.com/rss")
+    state = SourceState(source_id="feed", etag='"abc"')
+    result = RssAdapter().fetch(src, state, make_ctx(handler))
+    assert result.items == []
+    assert result.errors == []
+
+
+def test_html_adapter_list_and_detail():
+    def handler(request):
+        if request.url.path == "/news":
+            return httpx.Response(200, text=LIST_HTML)
+        if request.url.path == "/news/item-a":
+            return httpx.Response(200, text=DETAIL_HTML)
+        return httpx.Response(404)
+
+    src = SourceConfig(
+        id="blog",
+        name="Blog",
+        type="html",
+        url="https://example.com/news",
+        tier=0,
+        parser=HtmlParserConfig(
+            base_url="https://example.com",
+            list_selector="a[href^='/news/']",
+            link_regex="^/news/(?!announcements/?$)[^/?#]+/?$",
+            date_selector="time",
+            max_detail_fetches=5,
+        ),
+    )
+    ctx = make_ctx(handler)
+    result = HtmlAdapter().fetch(src, SourceState(source_id="blog"), ctx)
+    # item-a 成功；item-b 404 被记录；announcements 与 /other 被过滤
+    assert len(result.items) == 1
+    it = result.items[0]
+    assert it.title == "Big Model Release"
+    assert it.url == "https://example.com/news/item-a"
+    assert it.published_at.isoformat() == "2026-12-14T10:00:00+00:00"
+    assert "article body" in it.content_text
+    assert any("404" in e for e in result.errors)
+
+
+def test_html_adapter_extracts_date_from_text():
+    detail = """<html><body><h1>DeepSeek 更新</h1><article>DeepSeek-V4.1-Flash-1214 发布 2026/12/14 本页目录</article></body></html>"""
+
+    def handler(request):
+        if request.url.path == "/news":
+            return httpx.Response(200, text='<a href="/news/item-a">Item A</a>')
+        return httpx.Response(200, text=detail)
+
+    src = SourceConfig(
+        id="blog",
+        name="Blog",
+        type="html",
+        url="https://example.com/news",
+        parser=HtmlParserConfig(base_url="https://example.com", list_selector="a[href^='/news/']"),
+    )
+    result = HtmlAdapter().fetch(src, SourceState(source_id="blog"), make_ctx(handler))
+    assert result.items[0].published_at.date().isoformat() == "2026-12-14"
+
+
+def test_hn_front_page_filters():
+    def handler(request):
+        assert request.url.path.endswith("/search")
+        return httpx.Response(200, json=HN_JSON)
+
+    src = SourceConfig(
+        id="hn_front",
+        name="HN",
+        type="hn",
+        vendor="HackerNews",
+        tier=2,
+        options={"mode": "front_page", "min_points": 30, "require_ai_keywords": True, "ai_keywords": ["LLM", "AI"]},
+    )
+    result = HnAdapter().fetch(src, SourceState(source_id="hn_front"), make_ctx(handler))
+    assert result.errors == []
+    assert len(result.items) == 1
+    it = result.items[0]
+    assert it.external_id == "1"
+    assert it.metrics == {"points": 120, "comments": 30}
+    assert it.extra["hn_url"] == "https://news.ycombinator.com/item?id=1"
+
+
+def test_hf_models_filters_and_seen():
+    def handler(request):
+        return httpx.Response(200, json=HF_JSON)
+
+    src = SourceConfig(
+        id="hf_models",
+        name="HF",
+        type="huggingface",
+        tier=2,
+        options={"endpoint": "models", "min_trending_score": 10, "min_likes": 50},
+    )
+    ctx = make_ctx(handler)
+    first = HuggingfaceAdapter().fetch(src, SourceState(source_id="hf_models"), ctx)
+    assert len(first.items) == 1
+    assert first.items[0].external_id == "deepseek-ai/DeepSeek-V4.1-Flash"
+    assert first.items[0].metrics["likes"] == 800
+    second = HuggingfaceAdapter().fetch(src, first.state, ctx)
+    assert second.items == []
+
+
+def test_x_account_without_provider_is_graceful():
+    src = SourceConfig(id="x_openai", name="OpenAI", type="x_account", handle="OpenAI", tier=0)
+    result = XAccountAdapter().fetch(src, SourceState(source_id="x_openai"), make_ctx(lambda r: httpx.Response(200)))
+    assert result.items == []
+    assert any("未配置" in e for e in result.errors)
+
+
+def test_all_adapters_registered():
+    assert set(ADAPTERS) == {"rss", "html", "hn", "github_trending", "huggingface", "x_account"}

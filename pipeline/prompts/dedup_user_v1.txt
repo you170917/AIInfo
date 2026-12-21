@@ -1,0 +1,11 @@
+条目 A：
+标题：{title_a}
+来源：{source_a}
+时间：{time_a}
+摘要素材：{content_a}
+
+条目 B：
+标题：{title_b}
+来源：{source_b}
+时间：{time_b}
+摘要素材：{content_b}

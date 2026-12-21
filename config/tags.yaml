@@ -1,0 +1,18 @@
+version: 1
+# 标签枚举：增删改后下一轮自动生效（见详案 3.6）
+# - 新增：在下方加一行即可（必须恰好一个 fallback: true）
+# - 停用：把 enabled 改为 false（历史数据保留，前端仍可展示）
+# - 改名/合并：在 aliases 里配置旧标签 -> 新标签
+tags:
+  - { key: "模型发布", desc: "新模型发布、版本更新、能力/价格参数", enabled: true }
+  - { key: "产品更新", desc: "AI 产品功能上线、改版、集成", enabled: true }
+  - { key: "开源项目", desc: "开源模型/代码/工具发布，GitHub Trending 相关", enabled: true }
+  - { key: "研究论文", desc: "论文、技术报告、基准结果", enabled: true }
+  - { key: "行业融资", desc: "融资、估值、收购、商业合作", enabled: true }
+  - { key: "人事变动", desc: "高管任免、团队变动、离职", enabled: true }
+  - { key: "政策监管", desc: "法规、监管、诉讼、合规", enabled: true }
+  - { key: "技术观点", desc: "负责人/研究者观点、访谈、方法论讨论", enabled: true }
+  - { key: "其他", desc: "兜底分类", enabled: true, fallback: true }
+aliases:
+  "融资": "行业融资"
+  "论文": "研究论文"

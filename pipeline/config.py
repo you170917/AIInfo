@@ -89,6 +89,8 @@ class XProviderConfig(BaseModel):
     max_requests_per_run: int = 3
     max_tweets_per_run: int = 80
     first_run_lookback_hours: int = 24
+    count_per_user: int = 20
+    min_request_interval_sec: float = 0.4
 
 
 class LLMFileConfig(BaseModel):

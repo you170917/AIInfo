@@ -218,8 +218,6 @@
       drawer.classList.add("open");
     });
     drawer.setAttribute("aria-hidden", "false");
-    renderDrawerTags();
-    if (!state.tags) loadTags();
   }
   function closeDrawer() {
     backdrop.classList.remove("open");
@@ -282,15 +280,11 @@
   function cardHtml(item) {
     if (item.is_ad) return adCardHtml(item);
     const related = item.related_count || 1;
-    const tag = item.tag
-      ? `<span class="meta-tag" data-tag="${esc(item.tag)}" role="button" tabindex="0">#${esc(item.tag)}</span>`
-      : "";
     return `<article class="card" data-id="${esc(item.id)}" tabindex="0" role="link" aria-label="${esc(item.title)}">
       <h2 class="card-title">${esc(item.title)}</h2>
       <p class="card-summary">${esc(item.summary)}</p>
       <div class="card-meta">
         <div class="meta-left">
-          ${tag}
           <span>${esc(timeAgo(item.published_at))}</span>
           <span class="meta-dot">·</span>
           <span class="meta-reports">${Number(related)} 家媒体报道</span>
@@ -310,15 +304,11 @@
       </div>${footerHtml()}`;
       return;
     }
-    const filterBar = f.tag
-      ? `<div class="filter-bar"><span>当前筛选</span><button class="filter-chip" id="clearTag"><b>#${esc(f.tag)}</b> ×</button></div>`
-      : "";
     const listHtml = f.items.length
       ? f.items.map(cardHtml).join("")
       : `<div class="feed-empty">暂时还没有内容，稍后再来看看</div>`;
     const statusText = f.loading ? "加载中…" : !f.hasMore && f.items.length ? "已经到底了" : "";
     app.innerHTML = `<div class="feed">
-      ${filterBar}
       <div id="feed-list">${listHtml}</div>
       <div id="feed-status" class="feed-status">${statusText}</div>
       <div id="sentinel"></div>
@@ -328,8 +318,6 @@
   }
 
   function bindFeedEvents() {
-    const clearTag = document.getElementById("clearTag");
-    if (clearTag) clearTag.addEventListener("click", () => selectTag(""));
     const list = document.getElementById("feed-list");
     if (!list) return;
     list.addEventListener("click", (ev) => {
@@ -339,12 +327,6 @@
         const id = shareBtn.getAttribute("data-share");
         const item = state.feed.items.find((it) => String(it.id) === String(id));
         shareLink(`${location.origin}/topic/${encodeURIComponent(id)}`, item ? item.title : "AI Daily");
-        return;
-      }
-      const tagEl = ev.target.closest(".meta-tag");
-      if (tagEl) {
-        ev.stopPropagation();
-        selectTag(tagEl.getAttribute("data-tag") || "");
         return;
       }
       const ad = ev.target.closest(".card-ad");
@@ -358,12 +340,6 @@
     });
     list.addEventListener("keydown", (ev) => {
       if (ev.key !== "Enter" && ev.key !== " ") return;
-      const tagEl = ev.target.closest(".meta-tag");
-      if (tagEl) {
-        ev.preventDefault();
-        selectTag(tagEl.getAttribute("data-tag") || "");
-        return;
-      }
       const card = ev.target.closest(".card[data-id]");
       if (card) {
         ev.preventDefault();
@@ -498,23 +474,6 @@
             </span>
           </a>`
         : "";
-    const timeline = Array.isArray(data.timeline) ? data.timeline : [];
-    const timelineHtml = timeline.length
-      ? `<section class="tracking" aria-label="话题追踪">
-          <h2 class="tracking-title">话题追踪</h2>
-          <ol class="timeline">
-            ${timeline
-              .map(
-                (item) => `<li class="timeline-item ${item.is_primary ? "is-primary" : ""}">
-                  <div class="timeline-time">${esc(timeAgo(item.time))}</div>
-                  <a class="timeline-link" href="${esc(item.url || "#")}" target="_blank" rel="noopener noreferrer">${esc(item.title || item.source_name || "查看原文")}</a>
-                </li>`
-              )
-              .join("")}
-          </ol>
-        </section>`
-      : "";
-
     app.innerHTML = `<div class="detail-wrap">
       <article class="detail-card">
         <h1 class="detail-title">${esc(data.title)}</h1>
@@ -528,7 +487,6 @@
         <div class="detail-body">${highlightHtml(body, data.highlights)}</div>
         ${sourceHtml}
       </article>
-      ${timelineHtml}
       <div class="detail-note">内容由 AI 摘要，版权归原作者所有</div>
       ${footerHtml()}
     </div>`;
@@ -610,11 +568,6 @@
     if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
     backdrop.addEventListener("click", closeDrawer);
     drawer.addEventListener("click", (ev) => {
-      const tagBtn = ev.target.closest("[data-drawer-tag]");
-      if (tagBtn) {
-        selectTag(tagBtn.getAttribute("data-drawer-tag") || "");
-        return;
-      }
       if (ev.target.closest("[data-close-drawer]")) closeDrawer();
       if (ev.target.closest("#drawer-subscribe") || ev.target.closest("#drawer-group")) {
         ev.preventDefault();
@@ -643,7 +596,6 @@
         showToast("即将上线，敬请期待");
       }
     });
-    loadTags();
     const m = location.pathname.match(/^\/topic\/([^/]+)\/?$/);
     if (m) {
       showTopic(decodeURIComponent(m[1]));

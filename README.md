@@ -10,8 +10,8 @@
 - 线上前端（Cloudflare Pages）：https://ai-daily-c65.pages.dev
 - 线上 API（Cloudflare Worker）：https://ai-daily-api.ai-daily-you170917.workers.dev （前端通过 Pages Function 同源代理 `/api/*`）
 - 仓库：https://github.com/you170917/AIInfo （公开）
-- **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每小时运行（`.github/workflows/pipeline.yml`）+ SocialData X 数据源；
-- **M3**：`/api/news`、`/api/news/:id`、`/api/tags` + Web/H5 前端（`web/`，悬浮卡片流 + 话题详情页 + 话题追踪），部署到 Cloudflare Pages；
+- **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每小时运行（`.github/workflows/pipeline.yml`）+ TwittrAPI X 数据源；
+- **M3**：`/api/news`、`/api/news/:id`、`/api/tags` + Web/H5 前端（`web/`，悬浮卡片流 + 话题详情页，不展示标签与话题追踪），部署到 Cloudflare Pages；
 - **内容**：卡片摘要 `summary_zh`（2-4 句 100-160 字）+ 话题正文 `detail_zh`（4-8 句 250-500 字）+ 高亮词 `highlights`；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
 
 ## 管线运行模式
@@ -73,8 +73,8 @@ npx wrangler pages deploy . --project-name ai-daily --branch main   # 得到 htt
 ## Web/H5 前端（`web/`）
 
 无构建依赖的静态 SPA（原生 ES2020 + CSS），可直接由 Cloudflare Pages 托管：
-- `/`：悬浮卡片信息流（标题、多句摘要 4 行截断、`N 家媒体报道`、标签、分享、骨架屏、无限滚动、抽屉标签筛选）
-- `/topic/:id`：话题详情页（返回、长标题、正文高亮、收藏/分享、来源链接卡片、话题追踪时间线）
+- `/`：悬浮卡片信息流（标题、多句摘要 4 行截断、相对时间、`N 家媒体报道`、分享、骨架屏、无限滚动；不展示标签）
+- `/topic/:id`：话题详情页（返回、长标题、正文高亮、收藏/分享、来源链接卡片；不展示话题追踪）
 - 本地预览：`python -m http.server 8788`（`web/` 目录），打开 `http://127.0.0.1:8788/?api=http://127.0.0.1:8787`（把 `api` 参数指向本地 Worker）。
 
 ## 信源管理（增删入口）
@@ -92,9 +92,13 @@ python -m pipeline sources remove  x_karpathy
 
 配置文件 `config/sources.yaml`（推荐，带注释与 review）。YAML 是声明基线；线上可通过管理 API 临时增删/停用（写入 D1 `override_status`，YAML 同步不会覆盖）。
 
-### X（Twitter）数据源：SocialData
+### X（Twitter）数据源：TwittrAPI
 
-`config/sources.yaml` 中 `x_provider.type: socialdata`，密钥来自 `SOCIALDATA_API_KEY`（$0.0002/条推文）。Provider 将全部启用的 X 账号合并为一条 search 查询，并用 `since_time` 只拉上次之后的新推文以控制成本；每轮最多翻页 `max_requests_per_run` 次、最多 `max_tweets_per_run` 条。[@elonmusk](https://x.com/elonmusk) 默认停用，其余 12 个官方/负责人账号默认启用。SocialData 搜索偶发 500（不扣费）时自动回退一次 `Top` 并本地按时间过滤；失败不影响其他信源。
+`config/sources.yaml` 中 `x_provider.type: twittrapi`，密钥来自 `TWITTRAPI_API_KEY`（https://www.twittrapi.com ，$0.0001/次调用，新账号 $0.50 试用额度，速率 3 请求/秒）。
+- TwittrAPI 的 `/search` 需要首次充值后才可用，所以采用 trial 可用的批量时间线接口 `GET /user/tweets/for/users?userIds=...&count=20&format=simple`（一次最多 20 个用户，**按用户计费**：12 个账号每次约 $0.0012）。
+- 各账号的数字 `user_id` 已预先解析并写入 `config/sources.yaml` 的 `options.user_id`（MiniMax 官方 handle 已更正为 `@MiniMax__AI`）；缺失时会自动按 handle 查询。
+- 接口没有 `since_id`，返回后按 `since_time` + 各源 `seen_ids` 做增量过滤，并排除回复/转推。[@elonmusk](https://x.com/elonmusk) 默认停用，其余 12 个官方/负责人账号默认启用。
+- 旧方案 SocialData provider（`socialdata.py`）保留备用，当前配置不再使用。
 
 ## 目录
 

@@ -15,15 +15,17 @@ defaults:
   timeout_sec: 20
   max_items_per_run: 20
 
-# X（Twitter）数据源：SocialData 按量只读 API（$0.0002/条推文）
-# 合并全部启用账号为一条 search 查询 + since_time 增量，只为新推文付费；
-# 密钥来自环境变量 SOCIALDATA_API_KEY（见详案 2.3）
+# X（Twitter）数据源：TwittrAPI（https://www.twittrapi.com，$0.0001/次调用，试验额度 $0.50，3 请求/秒）
+# 使用 trial 可用的批量时间线接口 /user/tweets/for/users（一次最多 20 个用户，按用户计费），
+# 按 since_time + seen_ids 做增量过滤；密钥来自环境变量 TWITTRAPI_API_KEY（见详案 2.3）
 x_provider:
-  type: socialdata      # none | socialdata | third_party | rsshub | official
+  type: twittrapi       # none | twittrapi | socialdata | third_party | rsshub | official
   monthly_budget_usd: 10
-  max_requests_per_run: 3      # 每轮最多翻页 3 次（约 60 条）
+  max_requests_per_run: 3      # 每轮最多 3 个请求（覆盖 12 个账号只需 1 个请求）
   max_tweets_per_run: 80
   first_run_lookback_hours: 24
+  count_per_user: 20
+  min_request_interval_sec: 0.4  # 3 req/s 限制下的请求间隔
 
 llm:
   model: deepseek-flash            # 可被环境变量 LLM_MODEL / MODEL 覆盖
@@ -141,6 +143,7 @@ sources:
     name: "OpenAI (@OpenAI)"
     type: x_account
     handle: "OpenAI"
+    options: { user_id: "4398626122" }
     vendor: "OpenAI"
     tier: 0
     enabled: true
@@ -149,6 +152,7 @@ sources:
     name: "Sam Altman (@sama)"
     type: x_account
     handle: "sama"
+    options: { user_id: "1605" }
     vendor: "OpenAI"
     tier: 1
     enabled: true
@@ -158,6 +162,7 @@ sources:
     name: "Anthropic (@AnthropicAI)"
     type: x_account
     handle: "AnthropicAI"
+    options: { user_id: "1353836358901501952" }
     vendor: "Anthropic"
     tier: 0
     enabled: true
@@ -166,6 +171,7 @@ sources:
     name: "Dario Amodei (@DarioAmodei)"
     type: x_account
     handle: "DarioAmodei"
+    options: { user_id: "874126509245476864" }
     vendor: "Anthropic"
     tier: 1
     enabled: true
@@ -175,6 +181,7 @@ sources:
     name: "DeepSeek (@deepseek_ai)"
     type: x_account
     handle: "deepseek_ai"
+    options: { user_id: "1714580962569588736" }
     vendor: "DeepSeek"
     tier: 0
     enabled: true
@@ -183,6 +190,7 @@ sources:
     name: "Google AI (@GoogleAI)"
     type: x_account
     handle: "GoogleAI"
+    options: { user_id: "33838201" }
     vendor: "Google"
     tier: 0
     enabled: true
@@ -191,6 +199,7 @@ sources:
     name: "Google DeepMind (@GoogleDeepMind)"
     type: x_account
     handle: "GoogleDeepMind"
+    options: { user_id: "4783690002" }
     vendor: "Google DeepMind"
     tier: 0
     enabled: true
@@ -199,6 +208,7 @@ sources:
     name: "Demis Hassabis (@demishassabis)"
     type: x_account
     handle: "demishassabis"
+    options: { user_id: "1482581556" }
     vendor: "Google DeepMind"
     tier: 1
     enabled: true
@@ -207,7 +217,8 @@ sources:
   - id: x_minimax
     name: "MiniMax (@MiniMax_AI)"
     type: x_account
-    handle: "MiniMax_AI"
+    handle: "MiniMax__AI"
+    options: { user_id: "1875078099538423808" }
     vendor: "MiniMax"
     tier: 0
     enabled: true
@@ -216,6 +227,7 @@ sources:
     name: "xAI (@xai)"
     type: x_account
     handle: "xai"
+    options: { user_id: "2074186776130859008" }
     vendor: "xAI"
     tier: 0
     enabled: true
@@ -233,6 +245,7 @@ sources:
     name: "Z.ai (@Zai_org)"
     type: x_account
     handle: "Zai_org"
+    options: { user_id: "1726486879456096256" }
     vendor: "Z.ai"
     tier: 0
     enabled: true
@@ -241,6 +254,7 @@ sources:
     name: "Qwen (@Alibaba_Qwen)"
     type: x_account
     handle: "Alibaba_Qwen"
+    options: { user_id: "1753339277386342400" }
     vendor: "Qwen"
     tier: 0
     enabled: true

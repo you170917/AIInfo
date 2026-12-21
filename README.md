@@ -6,7 +6,10 @@
 - [docs/参考图1.png](docs/参考图1.png) — 信息流悬浮卡片参考
 - [docs/参考图2.jpg](docs/参考图2.jpg) — 话题详情页参考
 
-当前阶段：**M2 + M3 已实现**
+当前阶段：**M2 + M3 已实现并上线**
+- 线上前端（Cloudflare Pages）：https://ai-daily-c65.pages.dev
+- 线上 API（Cloudflare Worker）：https://ai-daily-api.ai-daily-you170917.workers.dev （前端通过 Pages Function 同源代理 `/api/*`）
+- 仓库：https://github.com/you170917/AIInfo （公开）
 - **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每小时运行（`.github/workflows/pipeline.yml`）+ SocialData X 数据源；
 - **M3**：`/api/news`、`/api/news/:id`、`/api/tags` + Web/H5 前端（`web/`，悬浮卡片流 + 话题详情页 + 话题追踪），部署到 Cloudflare Pages；
 - **内容**：卡片摘要 `summary_zh`（2-4 句 100-160 字）+ 话题正文 `detail_zh`（4-8 句 250-500 字）+ 高亮词 `highlights`；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。

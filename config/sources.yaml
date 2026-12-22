@@ -196,15 +196,6 @@ sources:
     tag_hint: "开源项目"
     max_items_per_run: 6
 
-  - id: meta_ai_blog
-    name: "Meta AI Blog"
-    type: rss
-    url: "https://ai.meta.com/blog/rss/"
-    vendor: "Meta"
-    tier: 1
-    tag_hint: "模型发布"
-    max_items_per_run: 6
-
   - id: producthunt_ai
     name: "Product Hunt · AI"
     type: rss

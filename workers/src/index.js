@@ -1,8 +1,10 @@
 // AI Daily API Worker（plain ES module，无第三方依赖）
 // 公开：/api/news, /api/news/:id, /api/tags, /api/health
 // 内部（Bearer INTERNAL_TOKEN）：/api/internal/sources/sync, /api/internal/items/batch,
-//   /api/internal/runs, /api/internal/source-health, /api/internal/purge-cache
+//   /api/internal/items/recent, /api/internal/runs, /api/internal/source-health, /api/internal/purge-cache
 // 管理（Bearer ADMIN_TOKEN）：/api/admin/sources[/:id]
+// 定时备份触发：Worker Cron 检查 GitHub Actions 最近运行，超过 50 分钟未运行则 workflow_dispatch
+//   （需 Secrets 配置 GITHUB_DISPATCH_TOKEN，未配置时自动跳过）
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 const SOURCE_TYPES = ["rss", "html", "hn", "github_trending", "huggingface", "x_account"];
@@ -407,6 +409,43 @@ async function handleItemsBatch(request, env) {
   return json({ upserted: items.length });
 }
 
+async function handleRecentItems(request, env, url) {
+  if (request.method !== "GET") return errorResp("METHOD_NOT_ALLOWED", "GET only", 405);
+  const hours = Math.min(24 * 14, Math.max(1, parseInt(url.searchParams.get("hours") || "72", 10) || 72));
+  const limit = Math.min(1000, Math.max(1, parseInt(url.searchParams.get("limit") || "600", 10) || 600));
+  const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
+  const res = await env.DB.prepare(
+    `SELECT event_key, source_id, source_url, raw_title, title_zh, simhash, published_at
+     FROM items WHERE is_ad = 0 AND published_at >= ? ORDER BY published_at DESC LIMIT ?`
+  )
+    .bind(since, limit)
+    .all();
+  const linksRes = await env.DB.prepare(
+    `SELECT il.event_key, il.source_url FROM item_links il
+     JOIN items i ON i.event_key = il.event_key
+     WHERE i.is_ad = 0 AND i.published_at >= ? LIMIT 2000`
+  )
+    .bind(since)
+    .all();
+  const linkMap = {};
+  for (const l of linksRes.results || []) {
+    if (!l.event_key || !l.source_url) continue;
+    if (!linkMap[l.event_key]) linkMap[l.event_key] = [];
+    linkMap[l.event_key].push(l.source_url);
+  }
+  const items = (res.results || []).map((r) => ({
+    event_key: r.event_key,
+    source_id: r.source_id,
+    source_url: r.source_url,
+    raw_title: r.raw_title,
+    title_zh: r.title_zh,
+    simhash: r.simhash,
+    published_at: r.published_at,
+    link_urls: linkMap[r.event_key] || [],
+  }));
+  return json({ items, count: items.length });
+}
+
 async function handleRuns(request, env) {
   if (request.method !== "POST") return errorResp("METHOD_NOT_ALLOWED", "POST only", 405);
   const body = await request.json().catch(() => null);
@@ -602,9 +641,56 @@ async function handleAdminSources(request, env, url, sourceId) {
   return errorResp("METHOD_NOT_ALLOWED", "PATCH/DELETE only", 405);
 }
 
+// ------------------------------------------------------------------ cron fallback
+
+async function handleScheduled(env) {
+  const token = env.GITHUB_DISPATCH_TOKEN;
+  if (!token) return; // 未配置外部触发 Token 时静默跳过，仅依赖 GitHub 自带 cron
+  const repo = env.GITHUB_REPO || "you170917/AIInfo";
+  const workflow = env.GITHUB_WORKFLOW || "pipeline.yml";
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "User-Agent": "ai-daily-worker-cron",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+  try {
+    // 过去 50 分钟内已有排队/运行/完成记录则不重复触发
+    const runsResp = await fetch(
+      `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/runs?per_page=10`,
+      { headers }
+    );
+    if (runsResp.ok) {
+      const data = await runsResp.json();
+      const now = Date.now();
+      const recent = (data.workflow_runs || []).some((r) => {
+        const created = Date.parse(r.created_at || "");
+        return Number.isFinite(created) && now - created < 50 * 60 * 1000;
+      });
+      if (recent) return;
+    } else if (runsResp.status === 401 || runsResp.status === 403) {
+      return;
+    }
+    await fetch(
+      `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/dispatches`,
+      {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ ref: env.GITHUB_REF || "main" }),
+      }
+    );
+  } catch {
+    /* 备份触发失败不影响公开 API */
+  }
+}
+
 // ------------------------------------------------------------------ router
 
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(handleScheduled(env));
+  },
+
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -639,6 +725,7 @@ export default {
         if (path === "/api/internal/sources/sync") return await handleSourcesSync(request, env);
         if (path === "/api/internal/sources") return await handleSourcesList(request, env);
         if (path === "/api/internal/items/batch") return await handleItemsBatch(request, env);
+        if (path === "/api/internal/items/recent") return await handleRecentItems(request, env, url);
         if (path === "/api/internal/runs") return await handleRuns(request, env);
         if (path === "/api/internal/source-health") return await handleSourceHealth(request, env);
         if (path === "/api/internal/purge-cache") return await handlePurgeCache(request, env);

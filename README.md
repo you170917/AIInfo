@@ -11,7 +11,7 @@
 - 线上前端（Cloudflare Pages）：https://ai-daily-c65.pages.dev
 - 线上 API（Cloudflare Worker）：https://ai-daily-api.ai-daily-you170917.workers.dev （前端通过 Pages Function 同源代理 `/api/*`）
 - 仓库：https://github.com/you170917/AIInfo （公开）
-- **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每小时运行（`.github/workflows/pipeline.yml`）+ TwittrAPI X 数据源；
+- **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每 15 分钟触发（管线按 `fetch_interval_min` 判断到期）+ TwittrAPI X 数据源；
 - **M3**：`/api/news`、`/api/news/:id`、`/api/tags` + Web/H5 前端（`web/`，悬浮卡片流 + 话题详情页，不展示标签与话题追踪），部署到 Cloudflare Pages；
 - **内容**：卡片摘要 `summary_zh`（2-4 句 100-160 字）+ 话题正文 `detail_zh`（4-8 句 250-500 字）+ 高亮词 `highlights`；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
 
@@ -28,7 +28,7 @@ python -m pipeline sources validate      # 校验 sources/tags/pipeline 配置
 python -m pipeline run                   # 本地无 Worker 配置时自动 dry-run
 python -m pipeline run --only hf_papers --dry-run --limit 5
 python -m pipeline run --ignore-interval # 忽略 fetch_interval_min 强制抓所有启用源
-python -m pytest -q                      # 67 个离线单测
+python -m pytest -q                      # 77 个离线单测
 ```
 
 `.env` 常用变量（参考 `.env.example`）：`DEEPSEEK_API_KEY`、`BASE_URL_OPENAI`、`MODEL`、`SOCIALDATA_API_KEY`、`WORKER_BASE_URL`、`INTERNAL_TOKEN`。本地访问 HuggingFace 慢时可设 `HF_ENDPOINT=https://hf-mirror.com`。
@@ -42,6 +42,7 @@ python -m pytest -q                      # 67 个离线单测
 | `GET /api/tags` | 无 | 标签与条目计数 |
 | `POST /api/internal/sources/sync` | `INTERNAL_TOKEN` | 同步 YAML 信源并返回运行态信源 + 增量状态 |
 | `POST /api/internal/items/batch` | `INTERNAL_TOKEN` | 批量 upsert items + item_links |
+| `GET /api/internal/items/recent?hours=72&limit=600` | `INTERNAL_TOKEN` | 最近已入库条目 + 链接（供管线跨轮去重） |
 | `POST /api/internal/source-health`、`/api/internal/runs` | `INTERNAL_TOKEN` | 更新信源健康 / source_state / 运行记录 |
 | `GET/POST/PATCH/DELETE /api/admin/sources[/:id]` | `ADMIN_TOKEN` | 远程增删改信源（软删/`?hard=1` 硬删 admin 源）+ 审计 |
 
@@ -96,9 +97,18 @@ python -m pipeline sources remove  x_karpathy
 ### X（Twitter）数据源：TwittrAPI
 
 `config/sources.yaml` 中 `x_provider.type: twittrapi`，密钥来自 `TWITTRAPI_API_KEY`（https://www.twittrapi.com ，$0.0001/次调用，新账号 $0.50 试用额度，速率 3 请求/秒）。
-- TwittrAPI 的 `/search` 需要首次充值后才可用，所以采用 trial 可用的批量时间线接口 `GET /user/tweets/for/users?userIds=...&count=20&format=simple`（一次最多 20 个用户，**按用户计费**：12 个账号每次约 $0.0012）。
+- TwittrAPI 的 `/search` 需要首次充值后才可用，所以采用 trial 可用的批量时间线接口 `GET /user/tweets/for/users?userIds=...&count=20&format=simple`（一次最多 20 个用户，**按用户计费**：17 个账号每次约 $0.0017，每小时一轮约 $0.041/天，试用 $0.50 约够 12 天但 7 天后需充值）。
 - 各账号的数字 `user_id` 已预先解析并写入 `config/sources.yaml` 的 `options.user_id`（MiniMax 官方 handle 已更正为 `@MiniMax__AI`）；缺失时会自动按 handle 查询。
-- 接口没有 `since_id`，返回后按 `since_time` + 各源 `seen_ids` 做增量过滤，并排除回复/转推。[@elonmusk](https://x.com/elonmusk) 默认停用，其余 12 个官方/负责人账号默认启用。
+- 接口没有 `since_id`，返回后按 `since_time` + 各源 `seen_ids` 做增量过滤，并排除回复/转推。[@elonmusk](https://x.com/elonmusk) 默认停用；17 个启用账号 = 12 个官方/负责人 + 5 个 AI 工具（Perplexity/Kimi/ElevenLabs/Runway/Suno）。
+
+### 新增信源（2026-12-22）
+
+除原有厂商官方博客与 X 外，新增：
+- **AI 工具/产品更新**：Cursor Changelog、Ollama Blog、GitHub Copilot Changelog、GitHub Blog AI & ML、Hugging Face Blog、Product Hunt · AI；
+- **高质量 AI 媒体/独立博客**：Simon Willison、Latent Space、One Useful Thing、Interconnects、TechCrunch AI、The Verge AI、MIT Technology Review AI；
+- **热门 AI 工具 X 账号**：Perplexity、Kimi、ElevenLabs、Runway、Suno。
+
+定时任务说明：GitHub Actions `schedule` 实测会漏跑，因此 cron 改为每 15 分钟；Worker 另带每 15 分钟 Cron 兜底（`GITHUB_DISPATCH_TOKEN` 未配置时自动跳过，配置后超过 50 分钟无运行会调用 `workflow_dispatch`）。
 - 旧方案 SocialData provider（`socialdata.py`）保留备用，当前配置不再使用。
 
 ## 目录
@@ -108,8 +118,8 @@ docs/              设计方案 + 参考图
 config/            sources.yaml（信源） tags.yaml（标签） pipeline.yaml（阈值/权重/正文补全）
 pipeline/
   adapters/        rss / html / hn / github_trending / huggingface / x_account
-  x_providers/     socialdata（批量增量）/ third_party / rsshub
-  dedup/           simhash、本地聚类、LLM 跨语言同事件判定
+  x_providers/     twittrapi（当前）/ socialdata（备用）/ third_party / rsshub
+  dedup/           simhash、本地聚类、跨轮去重（crossrun）、LLM 跨语言同事件判定
   prompts/         摘要 Prompt v2（卡片摘要 + 话题正文 + 高亮）、去重 Prompt
   clean.py enrich.py score.py summarize.py llm_client.py run.py cli.py
   d1_client.py     Worker 内部 API 客户端（M2）
@@ -118,7 +128,7 @@ pipeline/
 workers/           Cloudflare Worker（src/index.js）+ D1 schema + wrangler.toml
 web/               Cloudflare Pages 前端（index.html / styles.css / app.js / config.js / _redirects）
 .github/workflows/ pipeline.yml（每小时管线）+ ci.yml（测试）
-tests/             67 个离线单测
+tests/             77 个离线单测
 output/            本地产物（已忽略）
 ```
 

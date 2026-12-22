@@ -38,6 +38,11 @@ class WorkerStore:
     def list_sources(self) -> dict:
         return self._request("GET", "/api/internal/sources")
 
+    def recent_items(self, hours: int = 72, limit: int = 600) -> list[dict]:
+        """读取最近已入库条目，用于跨轮次去重。"""
+        data = self._request("GET", f"/api/internal/items/recent?hours={int(hours)}&limit={int(limit)}")
+        return list(data.get("items") or [])
+
     def write_items(self, items: list[dict]) -> dict:
         if not items:
             return {"upserted": 0}

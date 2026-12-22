@@ -222,6 +222,41 @@ def test_html_adapter_extracts_date_from_text():
     assert result.items[0].published_at.date().isoformat() == "2026-12-14"
 
 
+def test_html_adapter_strips_style_and_parses_english_date():
+    detail = (
+        "<html><body><h1>Open models on Ollama</h1>"
+        "<article><style>.fig{margin:64px}</style>November 16, 2026. "
+        "Open models now work for long-horizon agentic workloads with enough text.</article></body></html>"
+    )
+
+    def handler(request):
+        if request.url.path == "/blog":
+            return httpx.Response(200, text='<a href="/blog/item-a">Item A</a>')
+        return httpx.Response(200, text=detail)
+
+    src = SourceConfig(
+        id="blog",
+        name="Blog",
+        type="html",
+        url="https://example.com/blog",
+        parser=HtmlParserConfig(base_url="https://example.com", list_selector="a[href^='/blog/']", content_selector="article"),
+    )
+    result = HtmlAdapter().fetch(src, SourceState(source_id="blog"), make_ctx(handler))
+    assert result.errors == []
+    it = result.items[0]
+    assert it.published_at is not None and it.published_at.date().isoformat() == "2026-11-16"
+    assert "margin" not in it.content_text
+    assert "Open models" in it.content_text
+
+
+def test_parse_datetime_english_months():
+    from pipeline.adapters.base import parse_datetime
+
+    assert parse_datetime("November 16, 2026").date().isoformat() == "2026-11-16"
+    assert parse_datetime("Dec 7, 2026").date().isoformat() == "2026-12-07"
+    assert parse_datetime("Sept 3rd, 2026").date().isoformat() == "2026-09-03"
+
+
 def test_hn_front_page_filters():
     def handler(request):
         assert request.url.path.endswith("/search")

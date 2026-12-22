@@ -34,6 +34,18 @@ watched_vendors:
   - Claude
   - Gemini
   - GPT
+  - Cursor
+  - Perplexity
+  - Kimi
+  - Moonshot
+  - ElevenLabs
+  - Runway
+  - Suno
+  - Ollama
+  - Hugging Face
+  - GitHub
+  - Meta
+  - Mistral
 
 # AI 相关性硬过滤（source tier <= skip_filter_tier_max 的官方源直接跳过此过滤）
 ai_filter:
@@ -75,6 +87,19 @@ ai_filter:
     - chatbot
     - token
     - tokens
+    - cursor
+    - copilot
+    - codex
+    - claude code
+    - perplexity
+    - kimi
+    - ollama
+    - mcp
+    - elevenlabs
+    - runway
+    - suno
+    - hugging face
+    - huggingface
     - 大模型
     - 模型
     - 人工智能
@@ -111,6 +136,10 @@ high_signal_keywords:
   - preview
   - update
   - 更新
+  - changelog
+  - agent
+  - agents
+  - mcp
 
 llm:
   concurrency: 5
@@ -120,7 +149,7 @@ llm:
   # 跨语言/跨事件 LLM 同事件判定
   llm_dedup:
     enabled: true
-    max_pairs: 20
+    max_pairs: 30
     confidence_threshold: 0.7
     time_window_hours: 48
 
@@ -131,7 +160,7 @@ enrichment:
   max_chars: 5000
   timeout_sec: 8
   max_workers: 8
-  max_fetches_per_run: 40
+  max_fetches_per_run: 60
   github_readme: true
   hf_readme: true
 

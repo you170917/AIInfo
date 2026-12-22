@@ -31,6 +31,7 @@ from pipeline.config import (
 )
 from pipeline.d1_client import StoreError, WorkerStore, store_from_env
 from pipeline.dedup import apply_merges, candidate_pairs, cluster_to_event, local_cluster
+from pipeline.dedup.crossrun import filter_existing_clusters
 from pipeline.dedup.llm_judge import judge_same_event
 from pipeline.enrich import enrich_clusters
 from pipeline.llm_client import LLMClient
@@ -338,6 +339,30 @@ def run_pipeline(
     reports: dict[str, SourceReport] = {}
     raw_items: list[RawItem] = []
 
+    if not active:
+        stats_noop: dict[str, Any] = {
+            "run_id": run_id,
+            "mode": "persist" if store else "dry-run",
+            "raw_fetched": 0,
+            "cleaned": 0,
+            "enriched": 0,
+            "events_after_dedup": 0,
+            "events_final": 0,
+            "selected_for_summary": 0,
+            "final": 0,
+            "dropped": {},
+            "llm_dedup_pairs": 0,
+            "llm_dedup_merged": 0,
+            "fallback_count": 0,
+            "flag_counts": {},
+            "active_sources": [],
+            "not_due_sources": not_due,
+            "skipped": "no_due_sources",
+        }
+        if verbose:
+            print("[S1] 无到期信源，本轮跳过（不调用 LLM、不写入运行记录）", file=sys.stderr)
+        return RunOutcome(stats=stats_noop, elapsed_sec=time.perf_counter() - started)
+
     if verbose:
         print(f"[S1] 并发采集 {len(active)} 个信源 ...", file=sys.stderr)
 
@@ -401,30 +426,7 @@ def run_pipeline(
     if verbose:
         print(f"[S3] 本地去重聚合: {len(clusters)} 个事件（原始 {len(cleaned)} 条）", file=sys.stderr)
 
-    # S2.5 正文补全
-    enriched_count = 0
-    if cfg.enrichment.enabled and clusters:
-        if verbose:
-            print(
-                f"[S2.5] 正文补全：抓取正文不足 {cfg.enrichment.min_content_chars} 字符的原文/README ...",
-                file=sys.stderr,
-            )
-        with httpx.Client(
-            headers={"User-Agent": cfg.http.user_agent},
-            follow_redirects=True,
-            timeout=cfg.enrichment.timeout_sec,
-        ) as eclient:
-            ectx = RunContext(
-                client=eclient,
-                config=cfg,
-                now=now,
-                x_provider_config=sources_file.x_provider or XProviderConfig(),
-            )
-            enriched_count = enrich_clusters(clusters, ectx, cfg)
-        if verbose:
-            print(f"[S2.5] 成功补全 {enriched_count} 条正文", file=sys.stderr)
-
-    # 跨语言 LLM 同事件判定
+    # 跨语言 LLM 同事件判定（先做轮内合并，再与 D1 历史条目比对）
     llm_cfg = llm_settings.model_copy()
     client_llm = LLMClient(
         llm_cfg,
@@ -452,6 +454,45 @@ def run_pipeline(
             merged_count = before - len(clusters)
             if verbose:
                 print(f"[S3] LLM 判定合并 {len(merge_pairs)} 对，事件数 {len(clusters)}", file=sys.stderr)
+
+    # S3.5 跨轮次去重：与 D1 最近 72h 已入库条目比对（URL + SimHash），避免重复摘要/重复卡片
+    cross_dropped: dict[str, int] = {}
+    if store is not None and clusters:
+        try:
+            existing_items = store.recent_items(hours=72, limit=600)
+        except StoreError as exc:
+            existing_items = []
+            if verbose:
+                print(f"     ! 读取 D1 最近条目失败（跳过跨轮去重）: {exc}", file=sys.stderr)
+        if existing_items:
+            before_cross = len(clusters)
+            clusters, cross_dropped = filter_existing_clusters(clusters, existing_items)
+            if verbose and before_cross != len(clusters):
+                detail = ", ".join(f"{k}={v}" for k, v in cross_dropped.items() if v)
+                print(f"[S3] 跨轮去重: 丢弃 {before_cross - len(clusters)} 个已入库事件（{detail}）", file=sys.stderr)
+
+    # S2.5 正文补全
+    enriched_count = 0
+    if cfg.enrichment.enabled and clusters:
+        if verbose:
+            print(
+                f"[S2.5] 正文补全：抓取正文不足 {cfg.enrichment.min_content_chars} 字符的原文/README ...",
+                file=sys.stderr,
+            )
+        with httpx.Client(
+            headers={"User-Agent": cfg.http.user_agent},
+            follow_redirects=True,
+            timeout=cfg.enrichment.timeout_sec,
+        ) as eclient:
+            ectx = RunContext(
+                client=eclient,
+                config=cfg,
+                now=now,
+                x_provider_config=sources_file.x_provider or XProviderConfig(),
+            )
+            enriched_count = enrich_clusters(clusters, ectx, cfg)
+        if verbose:
+            print(f"[S2.5] 成功补全 {enriched_count} 条正文", file=sys.stderr)
 
     # S4 筛选与打分
     events: list[Event] = [cluster_to_event(c, {sid: rt.config for sid, rt in runtime_map.items()}) for c in clusters]
@@ -504,6 +545,7 @@ def run_pipeline(
         "dropped": drop_counts,
         "llm_dedup_pairs": pairs_asked,
         "llm_dedup_merged": merged_count,
+        "cross_run_dropped": cross_dropped,
         "fallback_count": sum(1 for ev in final_events if ev.summary and ev.summary.status == "fallback"),
         "flag_counts": _flag_counts(final_events),
         "active_sources": [rt.config.id for rt in active],
@@ -646,6 +688,12 @@ def render_outcome(outcome: RunOutcome, model: str) -> None:
         file=out,
     )
     print(f"正文补全（抓取原文/README）: {st.get('enriched', 0)} 条", file=out)
+    cross = st.get("cross_run_dropped") or {}
+    if any(cross.values()):
+        print("跨轮去重（与 D1 最近 72h 比对）: " + ", ".join(f"{k}={v}" for k, v in cross.items() if v), file=out)
+    if st.get("skipped") == "no_due_sources":
+        print("本轮无到期信源，已跳过。", file=out)
+        return
     if st.get("mode") == "persist":
         if st.get("persist_error"):
             print(f"数据库写入失败: {st['persist_error']}", file=out)

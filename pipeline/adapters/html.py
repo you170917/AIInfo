@@ -137,6 +137,9 @@ class HtmlAdapter(BaseAdapter):
         is_backfill: bool,
     ) -> RawItem | None:
         tree = LexborHTMLParser(html)
+        # 去掉脚本/样式等非正文节点（部分站点把内联 CSS 嵌在 article 里，会污染正文与摘要）
+        for tag in tree.css("script, style, noscript, svg, template"):
+            tag.decompose()
         title = ""
         if parser.title_selector:
             node = tree.css_first(parser.title_selector)
@@ -220,6 +223,15 @@ class HtmlAdapter(BaseAdapter):
             m = re.search(r"(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})", head)
             if m:
                 published_at = parse_datetime(f"{m.group(1)}-{int(m.group(2)):02d}-{int(m.group(3)):02d}")
+            else:
+                # 英文月份日期，如 "November 16, 2026" / "Dec 7, 2026"
+                m2 = re.search(
+                    r"\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+20\d{2})\b",
+                    head,
+                    re.I,
+                )
+                if m2:
+                    published_at = parse_datetime(m2.group(1))
 
         return RawItem(
             source_id=source.id,

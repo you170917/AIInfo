@@ -89,7 +89,13 @@ def score_event(event: Event, source: SourceConfig | None, cfg: PipelineConfig, 
         "freshness": freshness_signal(p.published_at, now, cfg),
     }
     total = sum(float(w.get(k, 0.0)) * v for k, v in comp.items())
-    return round(100.0 * total, 1), comp
+    # 单源加权（0-100 分制下的额外加分，例如新产品榜单/精选列表源）
+    if source is not None:
+        try:
+            total += float((source.options or {}).get("score_boost", 0) or 0) / 100.0
+        except (TypeError, ValueError):
+            pass
+    return round(max(0.0, min(100.0, 100.0 * total)), 1), comp
 
 
 def hard_filter(event: Event, source: SourceConfig | None, cfg: PipelineConfig, now: datetime) -> str | None:

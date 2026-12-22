@@ -109,3 +109,16 @@ def test_score_event_maximum():
     score, comp = score_event(make_event(item, tier=0), make_src(tier=0, vendor="OpenAI"), cfg, NOW)
     assert score == 100.0
     assert all(0 <= v <= 1 for v in comp.values())
+
+
+def test_score_boost_applied_and_capped():
+    cfg = make_cfg()
+    item = make_item(metrics={"points": 100})
+    base_src = make_src(tier=1, vendor="Product Hunt")
+    boosted_src = base_src.model_copy(update={"options": {"score_boost": 8}})
+    base = score_event(make_event(item, tier=1), base_src, cfg, NOW)[0]
+    boosted = score_event(make_event(item, tier=1), boosted_src, cfg, NOW)[0]
+    assert round(boosted - base, 1) == 8.0
+    max_item = make_item(metrics={"points": 1000}, title="OpenAI 发布开源模型 release benchmark")
+    max_src = make_src(tier=0, vendor="OpenAI").model_copy(update={"options": {"score_boost": 10}})
+    assert score_event(make_event(max_item, tier=0), max_src, cfg, NOW)[0] == 100.0

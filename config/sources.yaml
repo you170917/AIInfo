@@ -21,8 +21,8 @@ defaults:
 x_provider:
   type: twittrapi       # none | twittrapi | socialdata | third_party | rsshub | official
   monthly_budget_usd: 10
-  max_requests_per_run: 3      # 每轮最多 3 个请求（覆盖 12 个账号只需 1 个请求）
-  max_tweets_per_run: 80
+  max_requests_per_run: 3      # 每轮最多 3 个请求（17 个账号 1 个请求即可覆盖）
+  max_tweets_per_run: 200
   first_run_lookback_hours: 24
   count_per_user: 20
   min_request_interval_sec: 0.4  # 3 req/s 限制下的请求间隔
@@ -136,6 +136,149 @@ sources:
     vendor: "Qwen"
     tier: 0
     max_items_per_run: 8
+
+  # ---------------- AI 工具 / 产品更新（T1 / T2） ----------------
+  - id: cursor_changelog
+    name: "Cursor Changelog"
+    type: html
+    url: "https://cursor.com/changelog"
+    vendor: "Cursor"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 5
+    parser:
+      base_url: "https://cursor.com"
+      list_selector: "article a[href^='/changelog/']"
+      link_regex: "^/changelog/[^/?#]+/?$"
+      date_selector: "time[datetime]"
+      content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: ollama_blog
+    name: "Ollama Blog"
+    type: html
+    url: "https://ollama.com/blog"
+    vendor: "Ollama"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    parser:
+      base_url: "https://ollama.com"
+      list_selector: "a[href^='/blog/']"
+      link_regex: "^/blog/[^/?#]+/?$"
+      content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: copilot_changelog
+    name: "GitHub Copilot Changelog"
+    type: rss
+    url: "https://github.blog/changelog/label/copilot/feed/"
+    vendor: "GitHub"
+    tier: 2
+    tag_hint: "产品更新"
+    max_items_per_run: 8
+
+  - id: github_ai_ml
+    name: "GitHub Blog · AI & ML"
+    type: rss
+    url: "https://github.blog/ai-and-ml/feed/"
+    vendor: "GitHub"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 6
+
+  - id: huggingface_blog
+    name: "Hugging Face Blog"
+    type: rss
+    url: "https://huggingface.co/blog/feed.xml"
+    vendor: "Hugging Face"
+    tier: 1
+    tag_hint: "开源项目"
+    max_items_per_run: 6
+
+  - id: meta_ai_blog
+    name: "Meta AI Blog"
+    type: rss
+    url: "https://ai.meta.com/blog/rss/"
+    vendor: "Meta"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 6
+
+  - id: producthunt_ai
+    name: "Product Hunt · AI"
+    type: rss
+    url: "https://www.producthunt.com/feed?category=artificial-intelligence"
+    vendor: "Product Hunt"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 8
+    options:
+      score_boost: 8      # 新产品榜单在 100 分制下额外 +8 分，避免被新鲜度/互动权重误杀
+
+  # ---------------- 高质量 AI 媒体 / 独立博客（T1 / T2） ----------------
+  - id: simonwillison
+    name: "Simon Willison's Weblog"
+    type: rss
+    url: "https://simonwillison.net/atom/everything/"
+    vendor: "Simon Willison"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 8
+
+  - id: latent_space
+    name: "Latent Space"
+    type: rss
+    url: "https://www.latent.space/feed"
+    vendor: "Latent Space"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 6
+
+  - id: oneusefulthing
+    name: "One Useful Thing (Ethan Mollick)"
+    type: rss
+    url: "https://www.oneusefulthing.org/feed"
+    vendor: "One Useful Thing"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 5
+
+  - id: interconnects
+    name: "Interconnects (Nathan Lambert)"
+    type: rss
+    url: "https://www.interconnects.ai/feed"
+    vendor: "Interconnects"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 5
+
+  - id: techcrunch_ai
+    name: "TechCrunch AI"
+    type: rss
+    url: "https://techcrunch.com/category/artificial-intelligence/feed/"
+    vendor: "TechCrunch"
+    tier: 2
+    tag_hint: "行业动态"
+    max_items_per_run: 10
+
+  - id: verge_ai
+    name: "The Verge AI"
+    type: rss
+    url: "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
+    vendor: "The Verge"
+    tier: 2
+    tag_hint: "行业动态"
+    max_items_per_run: 8
+
+  - id: mittr_ai
+    name: "MIT Technology Review · AI"
+    type: rss
+    url: "https://www.technologyreview.com/topic/artificial-intelligence/feed/"
+    vendor: "MIT Technology Review"
+    tier: 2
+    tag_hint: "技术观点"
+    max_items_per_run: 6
 
   # ---------------- 厂商负责人 / 官方 X 账号（T0 / T1） ----------------
   # 未配置 X Provider 前统一 enabled: false；配置好后逐个打开
@@ -259,6 +402,52 @@ sources:
     tier: 0
     enabled: true
 
+  # ---------------- AI 工具官方 X 账号（T1，热门 AI 产品动态） ----------------
+  - id: x_perplexity
+    name: "Perplexity (@perplexity_ai)"
+    type: x_account
+    handle: "perplexity_ai"
+    options: { user_id: "1599587232175849472" }
+    vendor: "Perplexity"
+    tier: 1
+    enabled: true
+
+  - id: x_kimi
+    name: "Kimi (@Kimi_Moonshot)"
+    type: x_account
+    handle: "Kimi_Moonshot"
+    options: { user_id: "1863959670169501696" }
+    vendor: "Kimi"
+    tier: 1
+    enabled: true
+
+  - id: x_elevenlabs
+    name: "ElevenLabs (@ElevenLabs)"
+    type: x_account
+    handle: "ElevenLabs"
+    options: { user_id: "1478679005788311552" }
+    vendor: "ElevenLabs"
+    tier: 1
+    enabled: true
+
+  - id: x_runway
+    name: "Runway (@runwayml)"
+    type: x_account
+    handle: "runwayml"
+    options: { user_id: "1001114465692200960" }
+    vendor: "Runway"
+    tier: 1
+    enabled: true
+
+  - id: x_suno
+    name: "Suno (@suno)"
+    type: x_account
+    handle: "suno"
+    options: { user_id: "1519705236713189377" }
+    vendor: "Suno"
+    tier: 1
+    enabled: true
+
   # ---------------- 社区榜单（T2 / T3） ----------------
   - id: hn_front
     name: "Hacker News Front Page"
@@ -270,7 +459,7 @@ sources:
       mode: front_page
       min_points: 30
       require_ai_keywords: true
-      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "Grok", "GLM", "agent", "model", "diffusion", "transformer", "RAG", "MCP", "Hugging Face"]
+      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "Grok", "GLM", "agent", "model", "diffusion", "transformer", "RAG", "MCP", "Hugging Face", "Cursor", "Perplexity", "Kimi", "Ollama", "Codex", "Copilot", "ElevenLabs"]
 
   - id: hn_ai_search
     name: "Hacker News AI Stories"
@@ -283,7 +472,7 @@ sources:
       min_points: 10
       lookback_hours: 1
       lookback_hours_first_run: 12
-      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "xAI", "Grok", "GLM", "agent", "RAG", "diffusion"]
+      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "xAI", "Grok", "GLM", "agent", "RAG", "diffusion", "Cursor", "Perplexity", "Kimi", "Ollama", "Codex", "Copilot", "MCP"]
 
   - id: gh_trending
     name: "GitHub Trending"

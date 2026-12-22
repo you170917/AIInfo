@@ -45,7 +45,25 @@ def test_project_sources_yaml_is_valid():
     assert isinstance(sf, SourcesFile)
     ids = [s.id for s in sf.sources]
     assert len(ids) == len(set(ids))
-    for expected in ("openai_blog", "anthropic_blog", "deepseek_news", "minimax_news", "xai_news", "x_dario", "hn_front", "gh_trending", "hf_models"):
+    for expected in (
+        "openai_blog",
+        "anthropic_blog",
+        "deepseek_news",
+        "minimax_news",
+        "xai_news",
+        "x_dario",
+        "hn_front",
+        "gh_trending",
+        "hf_models",
+        "cursor_changelog",
+        "ollama_blog",
+        "huggingface_blog",
+        "producthunt_ai",
+        "simonwillison",
+        "techcrunch_ai",
+        "x_perplexity",
+        "x_kimi",
+    ):
         assert expected in ids
 
 

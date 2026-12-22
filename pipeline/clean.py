@@ -25,7 +25,7 @@ TRACKING_PREFIXES = ("utm_",)
 CJK_RE = re.compile(r"[一-鿿]")
 WS_RE = re.compile(r"[ \t ]+")
 NL_RE = re.compile(r"\n{3,}")
-TITLE_SUFFIX_RE = re.compile(r"\s+[|\-–—]\s+([^|\-–—]{1,30})$")
+TITLE_SUFFIX_RE = re.compile(r"\s+[|\-–—·]\s+([^|\-–—·]{1,30})$")
 
 
 def sha1(text: str) -> str:
@@ -111,6 +111,12 @@ def clean_title(title: str, site_name: str | None = None) -> str:
         "z.ai",
         "hugging face",
         "github",
+        "cursor",
+        "ollama",
+        "ollama blog",
+        "latent space",
+        "techcrunch",
+        "the verge",
     }
     for _ in range(3):
         m = TITLE_SUFFIX_RE.search(t)

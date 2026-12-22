@@ -73,6 +73,19 @@ def parse_datetime(value: Any) -> datetime | None:
             return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=timezone.utc)
         except ValueError:
             return None
+    # 英文日期（部分博客页面正文，如 "November 16, 2026" / "Dec 7, 2026"）
+    m = re.match(r"^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})", text)
+    if m:
+        months = {
+            "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+            "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+        }
+        month = months.get(m.group(1)[:3].lower())
+        if month:
+            try:
+                return datetime(int(m.group(3)), month, int(m.group(2)), tzinfo=timezone.utc)
+            except ValueError:
+                return None
     return None
 
 

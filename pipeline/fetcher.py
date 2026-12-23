@@ -126,16 +126,21 @@ def is_blocked_response(resp: httpx.Response) -> bool:
     if status >= 400:
         return False
     ctype = (resp.headers.get("content-type") or "").lower()
-    if ctype and not any(t in ctype for t in ("html", "text", "xml")):
+    # RSS/Atom/JSON 正常内容不做页面文案检测（正文里可能恰好出现 "access denied" 等词）
+    if any(t in ctype for t in ("rss", "atom", "xml", "json")):
+        return False
+    if ctype and "html" not in ctype and "text" not in ctype:
         return False
     try:
-        text = resp.text[:4000].lower()
+        text = resp.text[:6000].lower()
     except Exception:
         return False
-    if any(m in text for m in BLOCK_MARKERS):
-        # 只有页面很小时才把 "access denied" 等词当作拦截，避免误伤正常文章
-        if len(text) < 2500 or any(m in text for m in BLOCK_MARKERS[:6]):
-            return True
+    # 强特征：Cloudflare/JS 验证页
+    if any(m in text for m in BLOCK_MARKERS[:6]):
+        return True
+    # 弱特征只在很短页面（验证页通常很小）中判定，避免误伤正常文章
+    if len(text) < 2500 and any(m in text for m in BLOCK_MARKERS[6:]):
+        return True
     return False
 
 

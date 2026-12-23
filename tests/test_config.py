@@ -152,7 +152,9 @@ def test_sources_doc_lists_all_current_sources():
 
     sf = load_sources_file()
     doc_path = PROJECT_ROOT / "docs" / "信息源清单.md"
-    assert doc_path.exists(), "缺少 docs/信息源清单.md"
+    # docs/ 已在 .gitignore 中，不随仓库分发；本地有该文档时仍校验同步
+    if not doc_path.exists():
+        pytest.skip("docs/信息源清单.md 不在仓库中，跳过校验")
     doc = doc_path.read_text(encoding="utf-8")
     missing = [s.id for s in sf.sources if f"`{s.id}`" not in doc]
     assert not missing, f"docs/信息源清单.md 未列出这些信源: {missing}"

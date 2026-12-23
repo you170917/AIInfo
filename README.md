@@ -11,7 +11,7 @@
 - 线上前端（Cloudflare Pages）：https://ai-daily-c65.pages.dev
 - 线上 API（Cloudflare Worker）：https://ai-daily-api.ai-daily-you170917.workers.dev （前端通过 Pages Function 同源代理 `/api/*`）
 - 仓库：https://github.com/you170917/AIInfo （公开）
-- **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每 15 分钟触发（管线按 `fetch_interval_min` 判断到期）+ TwittrAPI X 数据源；
+- **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每 10 分钟触发（网站源 10 分钟增量、X 源 60 分钟增量）+ TwittrAPI X 数据源；
 - **M3**：`/api/news`、`/api/news/:id`、`/api/tags` + Web/H5 前端（`web/`，悬浮卡片流 + 话题详情页，不展示标签与话题追踪），部署到 Cloudflare Pages；
 - **内容**：卡片摘要 `summary_zh`（2-4 句 100-160 字）+ 话题正文 `detail_zh`（4-8 句 250-500 字）+ 高亮词 `highlights`；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
 
@@ -28,7 +28,7 @@ python -m pipeline sources validate      # 校验 sources/tags/pipeline 配置
 python -m pipeline run                   # 本地无 Worker 配置时自动 dry-run
 python -m pipeline run --only hf_papers --dry-run --limit 5
 python -m pipeline run --ignore-interval # 忽略 fetch_interval_min 强制抓所有启用源
-python -m pytest -q                      # 77 个离线单测
+python -m pytest -q                      # 86 个离线单测
 ```
 
 `.env` 常用变量（参考 `.env.example`）：`DEEPSEEK_API_KEY`、`BASE_URL_OPENAI`、`MODEL`、`SOCIALDATA_API_KEY`、`WORKER_BASE_URL`、`INTERNAL_TOKEN`。本地访问 HuggingFace 慢时可设 `HF_ENDPOINT=https://hf-mirror.com`。
@@ -101,14 +101,25 @@ python -m pipeline sources remove  x_karpathy
 - 各账号的数字 `user_id` 已预先解析并写入 `config/sources.yaml` 的 `options.user_id`（MiniMax 官方 handle 已更正为 `@MiniMax__AI`）；缺失时会自动按 handle 查询。
 - 接口没有 `since_id`，返回后按 `since_time` + 各源 `seen_ids` 做增量过滤，并排除回复/转推。[@elonmusk](https://x.com/elonmusk) 默认停用；17 个启用账号 = 12 个官方/负责人 + 5 个 AI 工具（Perplexity/Kimi/ElevenLabs/Runway/Suno）。
 
-### 新增信源（2026-12-22）
+### 新增信源（2026-12-22 / 12-23）
 
-除原有厂商官方博客与 X 外，新增：
-- **AI 工具/产品更新**：Cursor Changelog、Ollama Blog、GitHub Copilot Changelog、GitHub Blog AI & ML、Hugging Face Blog、Product Hunt · AI；
-- **高质量 AI 媒体/独立博客**：Simon Willison、Latent Space、One Useful Thing、Interconnects、TechCrunch AI、The Verge AI、MIT Technology Review AI；
+共 51 个信源（启用 48）：非 X 网站/API 源 33 个（含 1 个停用 `zai_docs`）+ X 源 18 个（17 启用，`@elonmusk` 停用）。除原有厂商官方博客与 X 外，新增：
+- **AI 工具/产品更新**：Cursor Changelog、Ollama Blog、GitHub Copilot Changelog、GitHub Blog AI & ML、Hugging Face Blog、Product Hunt · AI、Claude Code Releases（过滤纯 bugfix 版本）、Vercel Changelog；
+- **厂商官方**：Meta AI Blog（HTML，官方 RSS 非良构）、Mistral AI News（HTML）；
+- **高质量 AI 媒体/独立博客**：Simon Willison、Latent Space、One Useful Thing、Interconnects、Ahead of AI（Sebastian Raschka）、TechCrunch AI、The Verge AI、MIT Technology Review AI、Import AI（Substack 对 Actions IP 返回 Cloudflare 403，暂 `enabled: false`）；
 - **热门 AI 工具 X 账号**：Perplexity、Kimi、ElevenLabs、Runway、Suno。
 
-定时任务说明：GitHub Actions `schedule` 实测会漏跑，因此 cron 改为每 15 分钟；Worker 另带每 15 分钟 Cron 兜底（`GITHUB_DISPATCH_TOKEN` 未配置时自动跳过，配置后超过 50 分钟无运行会调用 `workflow_dispatch`）。
+抓取频率：`defaults.fetch_interval_min: 10`（所有网站/API 源 10 分钟增量），每个 X 源显式 `fetch_interval_min: 60`（每小时一次；仍是一个批量请求，成本不变）；`hf_papers` 保持 1440 分钟。
+定时任务：GitHub Actions `cron: "*/10 * * * *"`；Worker Cron `"5-59/10 * * * *"` 错峰兜底（每 10 分钟检查，9 分钟内无运行则由 `GITHUB_DISPATCH_TOKEN` 触发 `workflow_dispatch`）。
+
+### 反爬抓取策略（`pipeline/fetcher.py`）
+
+- **随机浏览器请求头**：Chrome/Edge/Firefox/Safari 桌面画像随机轮换（UA、`sec-ch-ua`、`Sec-Fetch-*`、`Accept-Language` 等）；调用方可覆盖条件请求/Authorization 等头；HTML 详情页带 `Referer`。
+- **curl_cffi TLS 指纹回退**：遇 403/429/503/Cloudflare 验证页先用 `curl_cffi`（`impersonate=chrome`，UA 与 TLS 指纹一致的多画像重试）重试；RSS 源也受益。
+- **Playwright 无头浏览器回退**：HTML 列表/详情页、GitHub Trending 页面、正文补全遇反爬时启动无头 Chromium（独立子进程，隐藏 `webdriver`、拦截图片/字体/媒体、等待 JS 渲染与验证页，最长 ~8s）；可用 `http.browser_fallback` 关闭。
+- **重试策略**：429/5xx/被拦截时指数退避 + 随机抖动，换画像重试；尊重 `Retry-After`；带鉴权的 API 请求不触发 curl/浏览器回退。
+- **Actions 环境**：`requirements.txt` 增加 `curl_cffi`、`playwright`；管线 workflow 缓存 `~/.cache/ms-playwright` 并 `python -m playwright install --with-deps chromium`；`.github/workflows/browser-smoke.yml` 可手动触发验证无头浏览器。
+- **局限**：Cloudflare Turnstile / 针对数据中心 IP 的强拦截（如 Substack）仍可能 403，需要住宅代理或第三方抓取服务；目前未引入代理池。
 - 旧方案 SocialData provider（`socialdata.py`）保留备用，当前配置不再使用。
 
 ## 目录
@@ -128,7 +139,7 @@ pipeline/
 workers/           Cloudflare Worker（src/index.js）+ D1 schema + wrangler.toml
 web/               Cloudflare Pages 前端（index.html / styles.css / app.js / config.js / _redirects）
 .github/workflows/ pipeline.yml（每小时管线）+ ci.yml（测试）
-tests/             77 个离线单测
+tests/             86 个离线单测
 output/            本地产物（已忽略）
 ```
 

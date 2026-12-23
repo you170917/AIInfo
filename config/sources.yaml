@@ -304,6 +304,9 @@ sources:
     tier: 1
     tag_hint: "技术观点"
     max_items_per_run: 5
+    # Substack 对 GitHub Actions 出口 IP 返回 Cloudflare 5 秒盾（curl_cffi/无头浏览器均 403），
+    # 先停用；换用代理出口或 Substack 放行后可改为 enabled: true
+    enabled: false
 
   - id: ahead_of_ai
     name: "Ahead of AI (Sebastian Raschka)"

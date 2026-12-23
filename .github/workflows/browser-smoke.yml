@@ -3,6 +3,11 @@ name: browser-smoke
 # 手动触发的 Playwright 无头浏览器冒烟测试（验证 Actions 环境可正常启动 Chromium 抓取页面）
 on:
   workflow_dispatch:
+    inputs:
+      url:
+        description: "要抓取测试的 URL"
+        required: false
+        default: "https://example.com"
 
 permissions:
   contents: read
@@ -22,12 +27,21 @@ jobs:
       - name: Install Playwright Chromium
         run: python -m playwright install --with-deps chromium
       - name: Browser fetch smoke test
+        env:
+          TEST_URL: ${{ inputs.url }}
         run: |
           python - <<'PY'
-          from pipeline.fetcher import build_headers, browser_get
-          resp = browser_get("https://example.com", headers=build_headers(enabled=True), timeout=20, browser_timeout=30)
+          import os
+          from pipeline.fetcher import build_headers, browser_get, curl_get
+
+          url = os.environ.get("TEST_URL") or "https://example.com"
+          curl_resp = curl_get(url, headers=build_headers(enabled=True), timeout=20)
+          print("curl_get:", None if curl_resp is None else (curl_resp.status_code, len(curl_resp.text), curl_resp.text[:120].replace("\n", " ")))
+          resp = browser_get(url, headers=build_headers(enabled=True), timeout=20, browser_timeout=30)
           assert resp is not None, "browser_get returned None"
-          assert resp.status_code == 200, f"unexpected status {resp.status_code}"
-          assert "Example Domain" in resp.text, "page content not rendered"
-          print("browser_get OK", resp.status_code, len(resp.text))
+          print("browser_get:", resp.status_code, len(resp.text), resp.text[:200].replace("\n", " "))
+          if url == "https://example.com":
+              assert resp.status_code == 200, f"unexpected status {resp.status_code}"
+              assert "Example Domain" in resp.text, "page content not rendered"
+              print("browser_get OK")
           PY

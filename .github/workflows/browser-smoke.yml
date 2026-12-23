@@ -51,6 +51,17 @@ jobs:
                   print("DOM", sel, len(ns), [n.text(separator=' ', strip=True)[:70] for n in ns[:4]])
               for li in tree.css("li[id]")[:1]:
                   print("LIHTML", li.html[:900].replace("\n", " "))
+              feeds = [(n.attributes.get("href"), n.attributes.get("type")) for n in tree.css("link[rel='alternate']")]
+              print("FEEDS", feeds[:10])
+              anchors = []
+              for a in tree.css("a[href]"):
+                  href = a.attributes.get("href", "")
+                  text = a.text(separator=" ", strip=True)[:80]
+                  if text and (href, text) not in anchors:
+                      anchors.append((href, text))
+              print("ANCHORS", len(anchors))
+              for href, text in anchors[:60]:
+                  print("  A", href[:120], "|", text)
           except Exception as exc:
               print("DOM inspect skipped:", type(exc).__name__, exc)
           PY

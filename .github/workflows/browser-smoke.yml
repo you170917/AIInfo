@@ -44,7 +44,13 @@ jobs:
               print("browser_get OK")
           if url.endswith((".js", ".json", ".xml")):
               text = curl_resp.text if curl_resp is not None and curl_resp.status_code == 200 else resp.text
-              print("TEXT", text[:6000])
+              print("TEXT", text[:2000])
+              if url.endswith(".js"):
+                  import re as _re
+                  hits = sorted(set(_re.findall(r'["\'`]([^"\'`]{0,120}(?:/api/|api/|news|blog|article)[^"\'`]{0,120})["\'`]', text)))
+                  print("JSHITS", len(hits))
+                  for h in hits[:120]:
+                      print("  H", h[:220])
           try:
               from selectolax.lexbor import LexborHTMLParser
               html = curl_resp.text if curl_resp is not None and curl_resp.status_code == 200 else resp.text

@@ -34,17 +34,29 @@ def main() -> None:
 
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(
-                headless=True,
-                args=[
-                    "--no-sandbox",
-                    "--disable-setuid-sandbox",
-                    "--disable-blink-features=AutomationControlled",
-                    "--disable-dev-shm-usage",
-                    "--disable-gpu",
-                    "--no-first-run",
-                ],
-            )
+            launch_args = [
+                "--no-sandbox",
+                "--disable-setuid-sandbox",
+                "--disable-blink-features=AutomationControlled",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+                "--no-first-run",
+            ]
+            browser = None
+            # 优先使用系统已安装的 Chrome/Chromium（Actions ubuntu runner 自带，免安装浏览器与系统依赖），
+            # 找不到时再回退到 Playwright 自带 Chromium。
+            for channel in ("chrome", "chromium", None):
+                try:
+                    kwargs = {"headless": True, "args": launch_args}
+                    if channel:
+                        kwargs["channel"] = channel
+                    browser = p.chromium.launch(**kwargs)
+                    break
+                except Exception:
+                    browser = None
+            if browser is None:
+                print(json.dumps({"error": "no chromium/chrome browser available"}))
+                return
             ua = headers.get("User-Agent")
             hdrs = {
                 str(k): str(v)

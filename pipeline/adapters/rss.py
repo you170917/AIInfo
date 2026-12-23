@@ -1,12 +1,56 @@
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import feedparser
 
 from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, request_with_retry
+from pipeline.clean import html_to_text
 from pipeline.config import SourceConfig
 from pipeline.models import FetchResult, RawItem, SourceState, utcnow
+
+
+def _regex_hit(patterns, text: str) -> bool:
+    if not patterns:
+        return False
+    if isinstance(patterns, str):
+        patterns = [patterns]
+    for pat in patterns:
+        try:
+            if re.search(str(pat), text or "", re.I):
+                return True
+        except re.error:
+            continue
+    return False
+
+
+def _passes_filter(source: SourceConfig, title: str, raw_content: str) -> bool:
+    """可选的 entry 级过滤（source.filter）：min_content_chars / include|exclude_title_regex / exclude_content_regex。"""
+    flt = source.filter or {}
+    if not flt:
+        return True
+    text = html_to_text(raw_content) if raw_content else ""
+    min_chars = flt.get("min_content_chars")
+    if min_chars is not None:
+        try:
+            if len(text.strip()) < int(min_chars):
+                return False
+        except (TypeError, ValueError):
+            pass
+    include_title = flt.get("include_title_regex")
+    if include_title and not _regex_hit(include_title, title):
+        return False
+    exclude_title = flt.get("exclude_title_regex")
+    if exclude_title and _regex_hit(exclude_title, title):
+        return False
+    exclude_content = flt.get("exclude_content_regex")
+    if exclude_content and _regex_hit(exclude_content, text):
+        return False
+    include_content = flt.get("include_content_regex")
+    if include_content and not _regex_hit(include_content, text):
+        return False
+    return True
 
 
 class RssAdapter(BaseAdapter):
@@ -54,6 +98,8 @@ class RssAdapter(BaseAdapter):
                 raw_content = entry["content"][0].get("value", "")
             else:
                 raw_content = entry.get("summary", "") or entry.get("description", "")
+            if not _passes_filter(source, title, raw_content):
+                continue
             external_id = str(entry.get("id") or link)
             items.append(
                 RawItem(

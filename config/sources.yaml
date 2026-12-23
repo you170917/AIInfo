@@ -11,7 +11,7 @@ version: 1
 
 defaults:
   enabled: true
-  fetch_interval_min: 60
+  fetch_interval_min: 10
   timeout_sec: 20
   max_items_per_run: 20
 
@@ -137,6 +137,37 @@ sources:
     tier: 0
     max_items_per_run: 8
 
+  - id: meta_ai_blog
+    name: "Meta AI Blog"
+    type: html
+    url: "https://ai.meta.com/blog/"
+    vendor: "Meta"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    # 官方 RSS 实测 XML 非良构，改为 HTML 列表 + 详情页解析
+    parser:
+      base_url: "https://ai.meta.com"
+      list_selector: "a[href*='/blog/']"
+      link_regex: "^/blog/[^/?#]+/?$"
+      content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: mistral_news
+    name: "Mistral AI News"
+    type: html
+    url: "https://mistral.ai/news"
+    vendor: "Mistral"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    parser:
+      base_url: "https://mistral.ai"
+      list_selector: "a[href*='/news/']"
+      link_regex: "^/news/[^/?#]+/?$"
+      content_selector: "article"
+      max_detail_fetches: 5
+
   # ---------------- AI 工具 / 产品更新（T1 / T2） ----------------
   - id: cursor_changelog
     name: "Cursor Changelog"
@@ -207,6 +238,27 @@ sources:
     options:
       score_boost: 8      # 新产品榜单在 100 分制下额外 +8 分，避免被新鲜度/互动权重误杀
 
+  - id: claude_code_releases
+    name: "Claude Code Releases"
+    type: rss
+    url: "https://github.com/anthropics/claude-code/releases.atom"
+    vendor: "Anthropic"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 3
+    filter:
+      # 只保留有实质更新日志的版本，过滤 "Bug fixes and reliability improvements" 这类纯版本号条目
+      min_content_chars: 500
+
+  - id: vercel_changelog
+    name: "Vercel Changelog"
+    type: rss
+    url: "https://vercel.com/atom"
+    vendor: "Vercel"
+    tier: 2
+    tag_hint: "产品更新"
+    max_items_per_run: 12
+
   # ---------------- 高质量 AI 媒体 / 独立博客（T1 / T2） ----------------
   - id: simonwillison
     name: "Simon Willison's Weblog"
@@ -244,6 +296,24 @@ sources:
     tag_hint: "技术观点"
     max_items_per_run: 5
 
+  - id: import_ai
+    name: "Import AI (Jack Clark)"
+    type: rss
+    url: "https://importai.substack.com/feed"
+    vendor: "Import AI"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 5
+
+  - id: ahead_of_ai
+    name: "Ahead of AI (Sebastian Raschka)"
+    type: rss
+    url: "https://magazine.sebastianraschka.com/feed"
+    vendor: "Ahead of AI"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 5
+
   - id: techcrunch_ai
     name: "TechCrunch AI"
     type: rss
@@ -276,6 +346,7 @@ sources:
   - id: x_openai
     name: "OpenAI (@OpenAI)"
     type: x_account
+    fetch_interval_min: 60
     handle: "OpenAI"
     options: { user_id: "4398626122" }
     vendor: "OpenAI"
@@ -285,6 +356,7 @@ sources:
   - id: x_sama
     name: "Sam Altman (@sama)"
     type: x_account
+    fetch_interval_min: 60
     handle: "sama"
     options: { user_id: "1605" }
     vendor: "OpenAI"
@@ -295,6 +367,7 @@ sources:
   - id: x_anthropic
     name: "Anthropic (@AnthropicAI)"
     type: x_account
+    fetch_interval_min: 60
     handle: "AnthropicAI"
     options: { user_id: "1353836358901501952" }
     vendor: "Anthropic"
@@ -304,6 +377,7 @@ sources:
   - id: x_dario
     name: "Dario Amodei (@DarioAmodei)"
     type: x_account
+    fetch_interval_min: 60
     handle: "DarioAmodei"
     options: { user_id: "874126509245476864" }
     vendor: "Anthropic"
@@ -314,6 +388,7 @@ sources:
   - id: x_deepseek
     name: "DeepSeek (@deepseek_ai)"
     type: x_account
+    fetch_interval_min: 60
     handle: "deepseek_ai"
     options: { user_id: "1714580962569588736" }
     vendor: "DeepSeek"
@@ -323,6 +398,7 @@ sources:
   - id: x_googleai
     name: "Google AI (@GoogleAI)"
     type: x_account
+    fetch_interval_min: 60
     handle: "GoogleAI"
     options: { user_id: "33838201" }
     vendor: "Google"
@@ -332,6 +408,7 @@ sources:
   - id: x_deepmind
     name: "Google DeepMind (@GoogleDeepMind)"
     type: x_account
+    fetch_interval_min: 60
     handle: "GoogleDeepMind"
     options: { user_id: "4783690002" }
     vendor: "Google DeepMind"
@@ -341,6 +418,7 @@ sources:
   - id: x_demishassabis
     name: "Demis Hassabis (@demishassabis)"
     type: x_account
+    fetch_interval_min: 60
     handle: "demishassabis"
     options: { user_id: "1482581556" }
     vendor: "Google DeepMind"
@@ -351,6 +429,7 @@ sources:
   - id: x_minimax
     name: "MiniMax (@MiniMax_AI)"
     type: x_account
+    fetch_interval_min: 60
     handle: "MiniMax__AI"
     options: { user_id: "1875078099538423808" }
     vendor: "MiniMax"
@@ -360,6 +439,7 @@ sources:
   - id: x_xai
     name: "xAI (@xai)"
     type: x_account
+    fetch_interval_min: 60
     handle: "xai"
     options: { user_id: "2074186776130859008" }
     vendor: "xAI"
@@ -369,6 +449,7 @@ sources:
   - id: x_elonmusk
     name: "Elon Musk (@elonmusk)"
     type: x_account
+    fetch_interval_min: 60
     handle: "elonmusk"
     vendor: "xAI"
     tier: 1
@@ -378,6 +459,7 @@ sources:
   - id: x_zai
     name: "Z.ai (@Zai_org)"
     type: x_account
+    fetch_interval_min: 60
     handle: "Zai_org"
     options: { user_id: "1726486879456096256" }
     vendor: "Z.ai"
@@ -387,6 +469,7 @@ sources:
   - id: x_qwen
     name: "Qwen (@Alibaba_Qwen)"
     type: x_account
+    fetch_interval_min: 60
     handle: "Alibaba_Qwen"
     options: { user_id: "1753339277386342400" }
     vendor: "Qwen"
@@ -397,6 +480,7 @@ sources:
   - id: x_perplexity
     name: "Perplexity (@perplexity_ai)"
     type: x_account
+    fetch_interval_min: 60
     handle: "perplexity_ai"
     options: { user_id: "1599587232175849472" }
     vendor: "Perplexity"
@@ -406,6 +490,7 @@ sources:
   - id: x_kimi
     name: "Kimi (@Kimi_Moonshot)"
     type: x_account
+    fetch_interval_min: 60
     handle: "Kimi_Moonshot"
     options: { user_id: "1863959670169501696" }
     vendor: "Kimi"
@@ -415,6 +500,7 @@ sources:
   - id: x_elevenlabs
     name: "ElevenLabs (@ElevenLabs)"
     type: x_account
+    fetch_interval_min: 60
     handle: "ElevenLabs"
     options: { user_id: "1478679005788311552" }
     vendor: "ElevenLabs"
@@ -424,6 +510,7 @@ sources:
   - id: x_runway
     name: "Runway (@runwayml)"
     type: x_account
+    fetch_interval_min: 60
     handle: "runwayml"
     options: { user_id: "1001114465692200960" }
     vendor: "Runway"
@@ -433,6 +520,7 @@ sources:
   - id: x_suno
     name: "Suno (@suno)"
     type: x_account
+    fetch_interval_min: 60
     handle: "suno"
     options: { user_id: "1519705236713189377" }
     vendor: "Suno"

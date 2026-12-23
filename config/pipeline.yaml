@@ -46,6 +46,7 @@ watched_vendors:
   - GitHub
   - Meta
   - Mistral
+  - Vercel
 
 # AI 相关性硬过滤（source tier <= skip_filter_tier_max 的官方源直接跳过此过滤）
 ai_filter:

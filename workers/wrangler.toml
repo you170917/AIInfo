@@ -8,7 +8,7 @@ binding = "DB"
 database_name = "ai-daily"
 database_id = "7da4cb36-5cd9-414e-9714-4c2cbf77aa99"
 
-# 每 15 分钟检查一次 GitHub Actions 最近是否运行，超时则 workflow_dispatch 兜底
+# 每 10 分钟（每小时 :05/:15/:25/:35/:45/:55，与 GitHub 的 :00/:10 错开）检查 GitHub Actions 最近是否运行，超时则 workflow_dispatch 兜底
 # 需先配置 Secret：GITHUB_DISPATCH_TOKEN（细粒度 PAT，Actions: read/write）
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["5-59/10 * * * *"]

@@ -257,6 +257,35 @@ def test_parse_datetime_english_months():
     assert parse_datetime("Sept 3rd, 2026").date().isoformat() == "2026-09-03"
 
 
+def test_rss_adapter_filter_min_content_and_title_regex():
+    feed = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Releases</title>
+  <item><title>v2.0.0</title><link>https://example.com/v2</link><guid>v2</guid>
+    <pubDate>Mon, 14 Dec 2026 18:00:00 GMT</pubDate>
+    <description>A major release with a long list of new features and breaking changes documented in detail.</description></item>
+  <item><title>v2.0.1</title><link>https://example.com/v2-1</link><guid>v2-1</guid>
+    <pubDate>Tue, 15 Dec 2026 18:00:00 GMT</pubDate>
+    <description>Bug fixes and reliability improvements</description></item>
+  <item><title>v2.0.2-alpha.1</title><link>https://example.com/v2-alpha</link><guid>v2a</guid>
+    <pubDate>Wed, 16 Dec 2026 18:00:00 GMT</pubDate>
+    <description>A long enough prerelease description that should be excluded by the title regex filter.</description></item>
+</channel></rss>"""
+
+    src = SourceConfig(
+        id="releases",
+        name="Releases",
+        type="rss",
+        url="https://example.com/feed.xml",
+        max_items_per_run=10,
+        filter={"min_content_chars": 50, "exclude_title_regex": "alpha|beta"},
+    )
+    result = RssAdapter().fetch(
+        src, SourceState(source_id="releases"), make_ctx(lambda r: httpx.Response(200, content=feed.encode("utf-8")))
+    )
+    assert result.errors == []
+    assert [it.title for it in result.items] == ["v2.0.0"]
+
+
 def test_hn_front_page_filters():
     def handler(request):
         assert request.url.path.endswith("/search")

@@ -2,9 +2,9 @@ name: ai-daily-pipeline
 
 on:
   schedule:
-    # 每 15 分钟触发一次：GitHub 定时任务可能延迟/丢弃，提高触发频率以降低漏跑概率；
-    # 信源到期判断（fetch_interval_min）在 pipeline 内完成，未到期会直接跳过，不调用 LLM。
-    - cron: "*/15 * * * *"
+    # 每 10 分钟触发一次：网站源 10 分钟增量抓取；X 源在 pipeline 内按 fetch_interval_min=60 每小时抓一次；
+    # GitHub 定时任务可能延迟/丢弃，Worker Cron 另有错峰兜底（:05/:15/...）。
+    - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
       source:

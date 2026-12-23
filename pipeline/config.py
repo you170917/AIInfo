@@ -144,7 +144,7 @@ def validate_source_dict(raw: dict[str, Any], known_types: set[str] | None = Non
     if not isinstance(tier, int) or isinstance(tier, bool) or tier not in (0, 1, 2, 3):
         err("tier 必须是 0/1/2/3 整数")
     for key, lo, hi in (
-        ("fetch_interval_min", 15, 60 * 24 * 7),
+        ("fetch_interval_min", 5, 60 * 24 * 7),
         ("max_items_per_run", 1, 100),
         ("timeout_sec", 3, 120),
     ):

@@ -93,7 +93,7 @@ def _is_due(rt: RuntimeSource, now: datetime, ignore_interval: bool) -> bool:
     if last_dt is None:
         return True
     elapsed = (now - last_dt).total_seconds()
-    return elapsed >= max(0, rt.config.fetch_interval_min * 60 - 30)
+    return elapsed >= max(0, rt.config.fetch_interval_min * 60 - 120)
 
 
 def _fetch_x_batch(

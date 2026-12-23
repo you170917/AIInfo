@@ -3,7 +3,7 @@
 // 内部（Bearer INTERNAL_TOKEN）：/api/internal/sources/sync, /api/internal/items/batch,
 //   /api/internal/items/recent, /api/internal/runs, /api/internal/source-health, /api/internal/purge-cache
 // 管理（Bearer ADMIN_TOKEN）：/api/admin/sources[/:id]
-// 定时备份触发：Worker Cron 检查 GitHub Actions 最近运行，超过 50 分钟未运行则 workflow_dispatch
+// 定时备份触发：Worker Cron 在每小时 :05/:15/... 检查 GitHub Actions 最近运行，超过 9 分钟未运行则 workflow_dispatch
 //   （需 Secrets 配置 GITHUB_DISPATCH_TOKEN，未配置时自动跳过）
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
@@ -534,8 +534,8 @@ function validateSourceConfig(cfg) {
   if (cfg.type === "x_account" && !cfg.handle) errors.push("type=x_account requires handle");
   if (cfg.type === "huggingface" && !(cfg.options && cfg.options.endpoint)) errors.push("type=huggingface requires options.endpoint");
   if (cfg.url && !/^https?:\/\//.test(String(cfg.url))) errors.push("url must start with http:// or https://");
-  if (cfg.fetch_interval_min !== undefined && (typeof cfg.fetch_interval_min !== "number" || cfg.fetch_interval_min < 15)) {
-    errors.push("fetch_interval_min must be >= 15");
+  if (cfg.fetch_interval_min !== undefined && (typeof cfg.fetch_interval_min !== "number" || cfg.fetch_interval_min < 5)) {
+    errors.push("fetch_interval_min must be >= 5");
   }
   if (cfg.max_items_per_run !== undefined && (typeof cfg.max_items_per_run !== "number" || cfg.max_items_per_run < 1 || cfg.max_items_per_run > 100)) {
     errors.push("max_items_per_run must be 1-100");
@@ -655,7 +655,7 @@ async function handleScheduled(env) {
     "X-GitHub-Api-Version": "2022-11-28",
   };
   try {
-    // 过去 50 分钟内已有排队/运行/完成记录则不重复触发
+    // 过去 9 分钟内已有运行记录则不重复触发（Worker cron 与 GitHub cron 错开 5 分钟）
     const runsResp = await fetch(
       `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/runs?per_page=10`,
       { headers }
@@ -665,7 +665,7 @@ async function handleScheduled(env) {
       const now = Date.now();
       const recent = (data.workflow_runs || []).some((r) => {
         const created = Date.parse(r.created_at || "");
-        return Number.isFinite(created) && now - created < 50 * 60 * 1000;
+        return Number.isFinite(created) && now - created < 9 * 60 * 1000;
       });
       if (recent) return;
     } else if (runsResp.status === 401 || runsResp.status === 403) {

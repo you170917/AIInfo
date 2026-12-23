@@ -37,7 +37,7 @@ def test_add_disable_enable_remove_source(tmp_sources):
     src = sf.by_id("my_new_rss")
     assert src is not None
     assert src.enabled is True
-    assert src.fetch_interval_min == 60  # 继承 defaults
+    assert src.fetch_interval_min == 10  # 继承 defaults（网站源 10 分钟增量）
 
     set_enabled("my_new_rss", False, path=tmp_sources)
     assert load_sources_file(tmp_sources).by_id("my_new_rss").enabled is False

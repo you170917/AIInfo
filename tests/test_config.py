@@ -14,6 +14,13 @@ def test_validate_source_ok():
     assert validate_source_dict(raw, set(ADAPTERS)) == []
 
 
+def test_validate_source_interval_bounds():
+    base = {"id": "my_rss", "name": "My RSS", "type": "rss", "url": "https://example.com/feed.xml"}
+    assert validate_source_dict({**base, "fetch_interval_min": 10}, set(ADAPTERS)) == []
+    assert validate_source_dict({**base, "fetch_interval_min": 60}, set(ADAPTERS)) == []
+    assert any("fetch_interval_min" in e for e in validate_source_dict({**base, "fetch_interval_min": 4}, set(ADAPTERS)))
+
+
 def test_validate_source_errors():
     errors = validate_source_dict({"id": "Bad-ID", "name": "", "type": "nope", "tier": 9}, set(ADAPTERS))
     joined = "\n".join(errors)
@@ -63,6 +70,12 @@ def test_project_sources_yaml_is_valid():
         "techcrunch_ai",
         "x_perplexity",
         "x_kimi",
+        "meta_ai_blog",
+        "mistral_news",
+        "claude_code_releases",
+        "vercel_changelog",
+        "import_ai",
+        "ahead_of_ai",
     ):
         assert expected in ids
 

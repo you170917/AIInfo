@@ -109,7 +109,7 @@ python -m pipeline sources remove  x_karpathy
 - **高质量 AI 媒体/独立博客**：Simon Willison、Latent Space、One Useful Thing、Interconnects、Ahead of AI（Sebastian Raschka）、TechCrunch AI、The Verge AI、MIT Technology Review AI、Import AI（Substack 对 Actions IP 返回 Cloudflare 403，暂 `enabled: false`）；
 - **热门 AI 工具 X 账号**：Perplexity、Kimi、ElevenLabs、Runway、Suno。
 
-抓取频率：`defaults.fetch_interval_min: 10`（所有网站/API 源 10 分钟增量），每个 X 源显式 `fetch_interval_min: 60`（每小时一次；仍是一个批量请求，成本不变）；`hf_papers` 保持 1440 分钟。
+抓取频率：`defaults.fetch_interval_min: 10`（所有网站/API 源 10 分钟增量），每个 X 源显式 `fetch_interval_min: 60`（每小时一次；仍是一个批量请求，成本不变）；全部网站/API 源统一 10 分钟增量。
 定时任务：GitHub Actions `cron: "*/10 * * * *"`；Worker Cron `"5-59/10 * * * *"` 错峰兜底（每 10 分钟检查，9 分钟内无运行则由 `GITHUB_DISPATCH_TOKEN` 触发 `workflow_dispatch`）。
 
 ### 反爬抓取策略（`pipeline/fetcher.py`）

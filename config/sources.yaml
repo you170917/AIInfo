@@ -588,7 +588,6 @@ sources:
     type: huggingface
     vendor: "HuggingFace"
     tier: 2
-    fetch_interval_min: 1440
     max_items_per_run: 10
     options:
       endpoint: daily_papers

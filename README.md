@@ -4,6 +4,7 @@
 - [docs/设计方案v1.0.md](docs/设计方案v1.0.md) — 产品方案
 - [docs/设计方案v1.0-详案.md](docs/设计方案v1.0-详案.md) — 详细设计（数据管线、信源体系、增删入口、UI 与交互详设）
 - [docs/组件与服务清单及后续规划.md](docs/组件与服务清单及后续规划.md) — 组件/第三方服务、约束限额与下一步规划
+- [docs/信息源清单.md](docs/信息源清单.md) — 当前全部信息源清单（**增删/启停信源时请同步更新**，CI 有校验）
 - [docs/参考图1.png](docs/参考图1.png) — 信息流悬浮卡片参考
 - [docs/参考图2.jpg](docs/参考图2.jpg) — 话题详情页参考
 
@@ -28,7 +29,7 @@ python -m pipeline sources validate      # 校验 sources/tags/pipeline 配置
 python -m pipeline run                   # 本地无 Worker 配置时自动 dry-run
 python -m pipeline run --only hf_papers --dry-run --limit 5
 python -m pipeline run --ignore-interval # 忽略 fetch_interval_min 强制抓所有启用源
-python -m pytest -q                      # 86 个离线单测
+python -m pytest -q                      # 87 个离线单测
 ```
 
 `.env` 常用变量（参考 `.env.example`）：`DEEPSEEK_API_KEY`、`BASE_URL_OPENAI`、`MODEL`、`SOCIALDATA_API_KEY`、`WORKER_BASE_URL`、`INTERNAL_TOKEN`。本地访问 HuggingFace 慢时可设 `HF_ENDPOINT=https://hf-mirror.com`。
@@ -139,7 +140,7 @@ pipeline/
 workers/           Cloudflare Worker（src/index.js）+ D1 schema + wrangler.toml
 web/               Cloudflare Pages 前端（index.html / styles.css / app.js / config.js / _redirects）
 .github/workflows/ pipeline.yml（每小时管线）+ ci.yml（测试）
-tests/             86 个离线单测
+tests/             87 个离线单测
 output/            本地产物（已忽略）
 ```
 

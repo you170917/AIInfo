@@ -126,3 +126,16 @@ def test_project_tags_yaml_has_nine_enabled():
     tags = load_tags_file()
     assert len(tags.enabled_keys()) == 9
     assert tags.fallback_key() == "其他"
+
+def test_sources_doc_lists_all_current_sources():
+    from pipeline.config import PROJECT_ROOT, load_sources_file
+
+    sf = load_sources_file()
+    doc_path = PROJECT_ROOT / "docs" / "信息源清单.md"
+    assert doc_path.exists(), "缺少 docs/信息源清单.md"
+    doc = doc_path.read_text(encoding="utf-8")
+    missing = [s.id for s in sf.sources if f"`{s.id}`" not in doc]
+    assert not missing, f"docs/信息源清单.md 未列出这些信源: {missing}"
+    enabled = sum(1 for s in sf.sources if s.enabled)
+    assert f"| 信源总数 | **{len(sf.sources)}** |" in doc, "docs/信息源清单.md 总览「信源总数」未同步"
+    assert f"| 启用中 | **{enabled}** |" in doc, "docs/信息源清单.md 总览「启用中」未同步"

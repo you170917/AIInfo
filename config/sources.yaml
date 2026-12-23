@@ -2,6 +2,7 @@ version: 1
 
 # ============================================================
 # 信源注册表（增删入口①：直接改本文件；也可用 CLI）
+# 信源清单文档：docs/信息源清单.md（增删/启停信源后请同步更新，CI 单测会校验 id 与总数）
 #   python -m pipeline sources list
 #   python -m pipeline sources validate
 #   python -m pipeline sources add --id xxx --type rss --url ... --name ... --tier 0

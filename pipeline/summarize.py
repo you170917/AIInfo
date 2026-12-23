@@ -33,8 +33,13 @@ def build_user_prompt(event: Event, prompt_version: str = "v2") -> str:
     template = _load_prompt(f"summarize_user_{prompt_version}.txt")
     p = event.primary
     metrics = ", ".join(f"{k}={v}" for k, v in (p.metrics or {}).items() if v not in (None, 0, "", [])) or "无"
-    # v2 需要更长的素材来做话题正文：最多送 4000 字符
-    content_limit = 4000 if prompt_version >= "v2" else 2000
+    # v2 需要更长的素材来做话题正文：最多送 4000 字符；v3 起包含 HN 讨论等素材，最多送 5000 字符
+    if prompt_version >= "v3":
+        content_limit = 5000
+    elif prompt_version >= "v2":
+        content_limit = 4000
+    else:
+        content_limit = 2000
     return (
         template.replace("{source_name}", event.source_name or p.source_id)
         .replace("{tier}", str(event.tier))

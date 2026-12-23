@@ -6,7 +6,6 @@
   --muted: #8b9098;
   --line: #eceef1;
   --accent: #2f6fed;
-  --hl: rgba(126, 176, 255, 0.32);
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 18px rgba(16, 24, 40, 0.05);
   --shadow-hover: 0 2px 4px rgba(16, 24, 40, 0.05), 0 10px 26px rgba(16, 24, 40, 0.08);
   --radius: 16px;
@@ -24,7 +23,6 @@
     --muted: #7f8792;
     --line: #2a2d33;
     --accent: #7aa7ff;
-    --hl: rgba(90, 140, 230, 0.35);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.35);
     --shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.4), 0 10px 26px rgba(0, 0, 0, 0.45);
   }
@@ -209,7 +207,8 @@ body.detail-mode .topbar {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  word-break: break-word;
+  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 .card-summary {
   margin: 0 0 16px;
@@ -220,7 +219,8 @@ body.detail-mode .topbar {
   -webkit-line-clamp: 4;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  word-break: break-word;
+  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 .card-meta {
   display: flex; align-items: center; justify-content: space-between;
@@ -291,7 +291,8 @@ body.detail-mode .topbar {
   line-height: 1.45;
   font-weight: 750;
   letter-spacing: 0.1px;
-  word-break: break-word;
+  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 .detail-meta {
   display: flex; align-items: center; justify-content: space-between;
@@ -303,13 +304,9 @@ body.detail-mode .topbar {
   line-height: 1.9;
   color: var(--text);
   white-space: pre-wrap;
-  word-break: break-word;
+  word-break: break-all;
+  overflow-wrap: anywhere;
   margin: 0 0 20px;
-}
-.hl {
-  background: linear-gradient(transparent 62%, var(--hl) 62%);
-  padding: 0 1px;
-  border-radius: 2px;
 }
 .source-card {
   display: flex; align-items: flex-start; gap: 10px;
@@ -358,7 +355,8 @@ body.detail-mode .topbar {
 .timeline-link {
   display: block;
   font-size: 15.5px; line-height: 1.6; color: var(--text-2);
-  word-break: break-word;
+  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 .timeline-link:hover { color: var(--accent); }
 .timeline-item.is-primary .timeline-link { color: var(--text); font-weight: 600; }

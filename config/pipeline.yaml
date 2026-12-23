@@ -209,7 +209,7 @@ llm:
   concurrency: 5
   timeout_sec: 90
   json_mode: true
-  prompt_version: v2
+  prompt_version: v3
   # 跨语言/跨事件 LLM 同事件判定
   llm_dedup:
     enabled: true

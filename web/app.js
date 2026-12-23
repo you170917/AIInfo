@@ -138,21 +138,6 @@
     return resp.json();
   }
 
-  function highlightHtml(text, highlights) {
-    const raw = String(text || "");
-    const terms = [...new Set((Array.isArray(highlights) ? highlights : []).map((t) => String(t || "").trim()).filter((t) => t.length >= 2))]
-      .sort((a, b) => b.length - a.length);
-    if (!terms.length) return esc(raw);
-    let re;
-    try {
-      re = new RegExp(`(${terms.map(escRegExp).join("|")})`, "gi");
-    } catch {
-      return esc(raw);
-    }
-    const parts = raw.split(re);
-    return parts.map((part, idx) => (idx % 2 === 1 ? `<span class="hl">${esc(part)}</span>` : esc(part))).join("");
-  }
-
   async function copyText(text) {
     try {
       if (navigator.clipboard && window.isSecureContext) {
@@ -495,7 +480,7 @@
             <button class="icon-btn" id="shareDetailBtn" aria-label="分享">${ICONS.share}</button>
           </div>
         </div>
-        <div class="detail-body">${highlightHtml(body, data.highlights)}</div>
+        <div class="detail-body">${esc(body)}</div>
         ${sourceHtml}
       </article>
       <div class="detail-note">内容由 AI 摘要，版权归原作者所有</div>

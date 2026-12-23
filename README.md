@@ -29,7 +29,7 @@ python -m pipeline sources validate      # 校验 sources/tags/pipeline 配置
 python -m pipeline run                   # 本地无 Worker 配置时自动 dry-run
 python -m pipeline run --only hf_papers --dry-run --limit 5
 python -m pipeline run --ignore-interval # 忽略 fetch_interval_min 强制抓所有启用源
-python -m pytest -q                      # 96 个离线单测
+python -m pytest -q                      # 99 个离线单测
 ```
 
 `.env` 常用变量（参考 `.env.example`）：`DEEPSEEK_API_KEY`、`BASE_URL_OPENAI`、`MODEL`、`SOCIALDATA_API_KEY`、`WORKER_BASE_URL`、`INTERNAL_TOKEN`。本地访问 HuggingFace 慢时可设 `HF_ENDPOINT=https://hf-mirror.com`。
@@ -132,7 +132,7 @@ pipeline/
   adapters/        rss / html / hn / github_trending / huggingface / x_account
   x_providers/     twittrapi（当前）/ socialdata（备用）/ third_party / rsshub
   dedup/           simhash、本地聚类、跨轮去重（crossrun）、LLM 跨语言同事件判定
-  prompts/         摘要 Prompt v2（卡片摘要 + 话题正文 + 高亮）、去重 Prompt
+  prompts/         摘要 Prompt v3（卡片摘要 + 话题正文）、去重 Prompt
   clean.py enrich.py score.py summarize.py llm_client.py run.py cli.py
   d1_client.py     Worker 内部 API 客户端（M2）
   sources_tool.py  YAML 文本级增删改（保留注释）
@@ -140,7 +140,7 @@ pipeline/
 workers/           Cloudflare Worker（src/index.js）+ D1 schema + wrangler.toml
 web/               Cloudflare Pages 前端（index.html / styles.css / app.js / config.js / _redirects）
 .github/workflows/ pipeline.yml（每小时管线）+ ci.yml（测试）
-tests/             96 个离线单测
+tests/             99 个离线单测
 output/            本地产物（已忽略）
 ```
 

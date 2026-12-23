@@ -3,6 +3,7 @@
 规则：
 - 仅当 content_text 少于 enrichment.min_content_chars 时触发，每轮最多 max_fetches_per_run 条；
 - github_trending → 优先抓 GitHub README（API raw）；huggingface 模型 → 抓模型卡 README.md；
+- hn → 抓 Hacker News 帖子正文与讨论评论（Algolia items API）；
 - 其他条目 → 抓原文页面并抽取 article/main 等正文容器；
 - 任何失败都不影响主链路，保留原有素材（标记 fulltext_attempted）。
 """
@@ -37,6 +38,81 @@ CANDIDATE_SELECTORS = (
     "div[class*='prose']",
     "div[class*='rich-text']",
 )
+
+
+def _strip_html_text(html: str) -> str:
+    if not html:
+        return ""
+    try:
+        tree = LexborHTMLParser(html)
+        text = tree.text(separator="\n", strip=True)
+    except Exception:
+        text = re.sub(r"<[^>]+>", " ", html)
+    return _normalize(text)
+
+
+def _hn_item_id(item: RawItem) -> str:
+    ext = (item.external_id or "").strip()
+    if ext.isdigit():
+        return ext
+    extra_id = str((item.extra or {}).get("hn_id") or "").strip()
+    if extra_id.isdigit():
+        return extra_id
+    m = re.search(r"[?&]id=(\d+)", item.url or "")
+    return m.group(1) if m else ""
+
+
+def _collect_hn_comments(children: list, author_limit: int = 600, max_comments: int = 10) -> list[str]:
+    """收集 HN 评论，优先保留内容较充实的评论，再按原顺序输出。"""
+    candidates: list[tuple[int, str]] = []
+
+    def walk(nodes: list) -> None:
+        if not isinstance(nodes, list):
+            return
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            text = _strip_html_text(node.get("text") or "")
+            if len(text) >= 40:
+                author = str(node.get("author") or "").strip()
+                prefix = f"[{author}] " if author else ""
+                candidates.append((len(candidates), prefix + truncate_content(text, author_limit)))
+            walk(node.get("children") or [])
+
+    walk(children)
+    picked = sorted(candidates, key=lambda pair: len(pair[1]), reverse=True)[:max_comments]
+    picked.sort(key=lambda pair: pair[0])
+    return [line for _, line in picked]
+
+
+def _fetch_hn_discussion(item: RawItem, ctx: RunContext, timeout: float, max_chars: int) -> str:
+    """抓取 HN 帖子正文与讨论评论，提炼观点时作为素材。"""
+    hn_id = _hn_item_id(item)
+    if not hn_id:
+        return ""
+    resp = request_with_retry(
+        ctx,
+        f"{DEFAULT_ALGOLIA}/items/{hn_id}",
+        timeout=timeout,
+        retries=1,
+    )
+    if resp.status_code >= 400:
+        return ""
+    data = resp.json()
+    story_text = _strip_html_text(data.get("text") or "")
+    comments = _collect_hn_comments(data.get("children") or [])
+    parts: list[str] = [f"Hacker News 帖子：{item.title}"]
+    if story_text:
+        parts.append(f"帖子正文：\n{story_text}")
+    if comments:
+        parts.append("主要评论：\n" + "\n\n".join(comments))
+    text = "\n\n".join(parts)
+    if len(text) < 120:
+        return ""
+    return truncate_content(text, max_chars)
+
+
+DEFAULT_ALGOLIA = "https://hn.algolia.com/api/v1"
 SKIP_HOSTS = ("news.ycombinator.com", "youtube.com", "youtu.be", "x.com", "twitter.com")
 WS_RE = re.compile(r"[ \t ]+")
 
@@ -198,7 +274,10 @@ def enrich_item(item: RawItem, ctx: RunContext, cfg: PipelineConfig) -> RawItem:
     text = ""
     kind = ""
     try:
-        if item.source_type == "github_trending" and e.github_readme:
+        if item.source_type == "hn":
+            text = _fetch_hn_discussion(item, ctx, timeout, e.max_chars)
+            kind = "hn_discussion"
+        elif item.source_type == "github_trending" and e.github_readme:
             text = _fetch_github_readme(item, ctx, timeout, e.max_chars)
             kind = "github_readme"
         elif (

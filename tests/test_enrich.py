@@ -23,8 +23,8 @@ def make_ctx(handler) -> RunContext:
 
 def make_item(**kw) -> RawItem:
     base = dict(
-        source_id="hn_front",
-        source_type="hn",
+        source_id="example_blog",
+        source_type="rss",
         external_id="1",
         url="https://example.com/news/model",
         title="Big Model Released",
@@ -152,3 +152,51 @@ def test_enrich_clusters_respects_max_fetches():
     count = enrich_clusters(clusters, make_ctx(handler), cfg)
     assert count == 2
     assert len(calls) == 2
+
+
+HN_ITEM_JSON = {
+    "id": 12345,
+    "title": "Ask HN: What is your experience with DeepSeek harness?",
+    "text": None,
+    "children": [
+        {
+            "author": "alice",
+            "text": "<p>I used it for a week on a refactor. Setup was quick and it handled multi-file edits well.</p>",
+            "children": [
+                {
+                    "author": "bob",
+                    "text": "<p>Same here, but token costs grew fast once the context filled up.</p>",
+                    "children": [],
+                }
+            ],
+        },
+        {
+            "author": "carol",
+            "text": "<p>It struggles with ambiguous requirements; I had to write a detailed plan first.</p>",
+            "children": [],
+        },
+    ],
+}
+
+
+def test_enrich_hn_fetches_discussion_comments():
+    def handler(request):
+        assert "/items/12345" in str(request.url)
+        return httpx.Response(200, json=HN_ITEM_JSON)
+
+    item = make_item(
+        source_id="hn_front",
+        source_type="hn",
+        external_id="12345",
+        url="https://news.ycombinator.com/item?id=12345",
+        title="Ask HN: What is your experience with DeepSeek harness?",
+        extra={"hn_url": "https://news.ycombinator.com/item?id=12345", "hn_id": "12345"},
+    )
+    out = enrich_item(item, make_ctx(handler), PipelineConfig(enrichment=EnrichmentConfig()))
+    assert out.extra.get("fulltext_fetched") is True
+    assert out.extra.get("fulltext_source") == "hn_discussion"
+    assert "alice" in out.content_text
+    assert "multi-file edits" in out.content_text
+    assert "token costs grew fast" in out.content_text
+    assert "ambiguous requirements" in out.content_text
+    assert "{" not in out.content_text

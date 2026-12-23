@@ -158,19 +158,57 @@ async function handleNewsList(request, env, ctx, url) {
   const rows = res.results || [];
   const hasMore = rows.length > limit;
   const page = rows.slice(0, limit);
-  const items = page.map((r) => ({
-    id: String(r.id),
-    title: r.title_zh,
-    summary: r.summary_zh,
-    tag: r.tag,
-    importance: r.importance,
-    vendor: r.vendor,
-    source: { id: r.source_id, name: r.source_name, url: r.source_url },
-    related_count: 1 + Number(r.related_links || 0),
-    published_at: toBeijingIso(r.published_at),
-    is_ad: !!r.is_ad,
-    ad: r.is_ad ? safeJsonParse(r.ad_payload_json, null) : undefined,
-  }));
+
+  // 卡片展示所有报道来源链接：主来源在前，其余关联来源按发布时间倒序
+  const linksByEvent = new Map();
+  const eventKeys = page.map((r) => r.event_key).filter(Boolean);
+  if (eventKeys.length) {
+    const placeholders = eventKeys.map(() => "?").join(",");
+    const linksRes = await env.DB.prepare(
+      `SELECT event_key, source_id, source_name, source_url, title, published_at
+       FROM item_links
+       WHERE event_key IN (${placeholders})
+       ORDER BY (published_at IS NULL), datetime(published_at) DESC, id ASC`
+    )
+      .bind(...eventKeys)
+      .all();
+    for (const l of linksRes.results || []) {
+      if (!l.event_key || !l.source_url) continue;
+      if (!linksByEvent.has(l.event_key)) linksByEvent.set(l.event_key, []);
+      linksByEvent.get(l.event_key).push({
+        id: l.source_id || "",
+        name: l.source_name || "",
+        url: l.source_url,
+      });
+    }
+  }
+
+  const items = page.map((r) => {
+    const links = [];
+    const seen = new Set();
+    const addLink = (l) => {
+      const url = l && typeof l === "object" ? l.url : "";
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      links.push({ id: (l && l.id) || "", name: (l && l.name) || "", url });
+    };
+    addLink({ id: r.source_id, name: r.source_name, url: r.source_url });
+    for (const l of linksByEvent.get(r.event_key) || []) addLink(l);
+    return {
+      id: String(r.id),
+      title: r.title_zh,
+      summary: r.summary_zh,
+      tag: r.tag,
+      importance: r.importance,
+      vendor: r.vendor,
+      source: { id: r.source_id, name: r.source_name, url: r.source_url },
+      links,
+      related_count: links.length,
+      published_at: toBeijingIso(r.published_at),
+      is_ad: !!r.is_ad,
+      ad: r.is_ad ? safeJsonParse(r.ad_payload_json, null) : undefined,
+    };
+  });
   const last = page[page.length - 1];
   const nextCursor = hasMore && last ? encodeCursor(toBeijingIso(last.published_at), last.id) : null;
   return cachedJson(cacheKey, ctx, { items, next_cursor: nextCursor, has_more: hasMore });

@@ -273,17 +273,54 @@
     </article>`;
   }
 
+  function mediaLabel(url) {
+    try {
+      const u = new URL(url);
+      const host = u.hostname.replace(/^www\./i, "");
+      if (host === "x.com" || host === "twitter.com" || host === "mobile.twitter.com" || host === "mobile.x.com") {
+        const seg = u.pathname.split("/").filter(Boolean)[0];
+        if (seg && !["i", "home", "explore", "search", "intent", "share", "status"].includes(seg.toLowerCase())) return `@${seg}`;
+        return host;
+      }
+      return host || url;
+    } catch {
+      return String(url || "");
+    }
+  }
+
+  function mediaLinksHtml(item) {
+    const raw = Array.isArray(item.links) && item.links.length
+      ? item.links
+      : item.source && item.source.url
+        ? [item.source]
+        : [];
+    const seen = new Set();
+    const links = [];
+    for (const l of raw) {
+      const url = l && l.url ? String(l.url) : "";
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      links.push(url);
+    }
+    if (!links.length) return "";
+    return `<span class="meta-sources">${links
+      .map(
+        (url) =>
+          `<a class="meta-source" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${esc(mediaLabel(url))}</a>`
+      )
+      .join('<span class="meta-dot">·</span>')}</span>`;
+  }
+
   function cardHtml(item) {
     if (item.is_ad) return adCardHtml(item);
-    const related = item.related_count || 1;
+    const sources = mediaLinksHtml(item);
     return `<article class="card" data-id="${esc(item.id)}" tabindex="0" role="link" aria-label="${esc(item.title)}">
       <h2 class="card-title">${esc(item.title)}</h2>
       <p class="card-summary">${esc(item.summary)}</p>
       <div class="card-meta">
         <div class="meta-left">
           <span>${esc(timeAgo(item.published_at))}</span>
-          <span class="meta-dot">·</span>
-          <span class="meta-reports">${Number(related)} 家媒体报道</span>
+          ${sources ? `<span class="meta-dot">·</span>${sources}` : ""}
         </div>
         <button class="icon-btn share-btn" data-share="${esc(item.id)}" aria-label="分享">${ICONS.share}</button>
       </div>
@@ -317,6 +354,10 @@
     const list = document.getElementById("feed-list");
     if (!list) return;
     list.addEventListener("click", (ev) => {
+      if (ev.target.closest(".meta-source")) {
+        ev.stopPropagation();
+        return;
+      }
       const shareBtn = ev.target.closest(".share-btn");
       if (shareBtn) {
         ev.stopPropagation();
@@ -336,6 +377,7 @@
     });
     list.addEventListener("keydown", (ev) => {
       if (ev.key !== "Enter" && ev.key !== " ") return;
+      if (ev.target.closest(".meta-source")) return;
       const card = ev.target.closest(".card[data-id]");
       if (card) {
         ev.preventDefault();

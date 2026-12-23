@@ -119,7 +119,7 @@ python -m pipeline sources remove  x_karpathy
 - **curl_cffi TLS 指纹回退**：遇 403/429/503/Cloudflare 验证页先用 `curl_cffi`（`impersonate=chrome`，UA 与 TLS 指纹一致的多画像重试）重试；RSS 源也受益。
 - **Playwright 无头浏览器回退**：HTML 列表/详情页、GitHub Trending 页面、正文补全遇反爬时启动无头 Chromium（独立子进程，隐藏 `webdriver`、拦截图片/字体/媒体、等待 JS 渲染与验证页，最长 ~8s）；可用 `http.browser_fallback` 关闭。
 - **重试策略**：429/5xx/被拦截时指数退避 + 随机抖动，换画像重试；尊重 `Retry-After`；带鉴权的 API 请求不触发 curl/浏览器回退。
-- **Actions 环境**：`requirements.txt` 增加 `curl_cffi`、`playwright`；管线 workflow 缓存 `~/.cache/ms-playwright` 并 `python -m playwright install --with-deps chromium`；`.github/workflows/browser-smoke.yml` 可手动触发验证无头浏览器。
+- **Actions 环境**：`requirements.txt` 增加 `curl_cffi`、`playwright`；无头浏览器优先使用 Actions Ubuntu runner 自带的系统 Chrome/Chromium（无需下载浏览器与安装系统依赖，显著缩短每轮耗时），缺失时回退到 Playwright 自带 Chromium；`.github/workflows/browser-smoke.yml` 可手动触发验证无头浏览器。
 - **局限**：Cloudflare Turnstile / 针对数据中心 IP 的强拦截（如 Substack）仍可能 403，需要住宅代理或第三方抓取服务；目前未引入代理池。
 - 旧方案 SocialData provider（`socialdata.py`）保留备用，当前配置不再使用。
 

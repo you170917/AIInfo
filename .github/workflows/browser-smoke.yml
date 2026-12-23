@@ -50,7 +50,7 @@ jobs:
               tree = LexborHTMLParser(html)
               for sel in ["article", "main", "h1", "h2", "h3", "time", "li[id]", "a[href*='/changelog']"]:
                   ns = tree.css(sel)
-                  print("DOM", sel, len(ns), [n.text(" ", strip=True)[:70] for n in ns[:4]])
+                  print("DOM", sel, len(ns), [n.text(separator=' ', strip=True)[:70] for n in ns[:4]])
           except Exception as exc:
               print("DOM inspect skipped:", type(exc).__name__, exc)
           PY

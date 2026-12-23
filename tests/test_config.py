@@ -76,6 +76,12 @@ def test_project_sources_yaml_is_valid():
         "vercel_changelog",
         "import_ai",
         "ahead_of_ai",
+        "kimi_blog",
+        "kimi_news",
+        "codex_changelog",
+        "codex_releases",
+        "opencode_changelog",
+        "pi_changelog",
     ):
         assert expected in ids
 

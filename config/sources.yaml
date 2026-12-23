@@ -296,6 +296,60 @@ sources:
     tag_hint: "产品更新"
     max_items_per_run: 12
 
+  - id: codex_changelog
+    name: "Codex Changelog (ChatGPT & Codex)"
+    type: html
+    url: "https://developers.openai.com/codex/changelog"
+    vendor: "OpenAI"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 5
+    # 官方 changelog 页面（本机 403，Actions 可访问）：li[id][data-products*=codex] 内含日期、h3 标题与 article 正文
+    parser:
+      base_url: "https://developers.openai.com"
+      item_selector: "li[id][data-products*='codex']"
+      item_title_selector: "h3"
+      item_content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: codex_releases
+    name: "OpenAI Codex Releases"
+    type: rss
+    url: "https://github.com/openai/codex/releases.atom"
+    vendor: "OpenAI"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 5
+    filter:
+      # 仓库每天推送大量 alpha 版本（正文仅一行版本号），只保留有完整 Release Notes 的稳定版
+      min_content_chars: 500
+      exclude_title_regex: "alpha|beta|rc|preview"
+
+  - id: opencode_changelog
+    name: "OpenCode Changelog"
+    type: html
+    url: "https://opencode.ai/changelog"
+    vendor: "OpenCode"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 5
+    # 更新日志为单页多条目：li[id=v2.6.x] 内含 time[datetime]、h2 标题与 /changelog/<version> 链接
+    parser:
+      base_url: "https://opencode.ai"
+      item_selector: "li[id]"
+      item_title_selector: "h2"
+      item_link_selector: "a[href^='/changelog/']"
+      max_detail_fetches: 5
+
+  - id: pi_changelog
+    name: "Pi Coding Agent Changelog"
+    type: rss
+    url: "https://pi.dev/changelog.xml"
+    vendor: "Pi"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 5
+
   # ---------------- 高质量 AI 媒体 / 独立博客（T1 / T2） ----------------
   - id: simonwillison
     name: "Simon Willison's Weblog"

@@ -163,7 +163,12 @@ class HtmlAdapter(BaseAdapter):
                     if published_at:
                         break
             if published_at is None:
-                m = re.search(r"(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})", node.text(strip=True)[:300])
+                tn = node.css_first("time[datetime]")
+                if tn and tn.attributes.get("datetime"):
+                    published_at = parse_datetime(tn.attributes["datetime"])
+            if published_at is None:
+                head = node.text(strip=True)[:300]
+                m = re.search(r"(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})", head)
                 if m:
                     published_at = parse_datetime(f"{m.group(1)}-{m.group(2)}-{m.group(3)}")
 

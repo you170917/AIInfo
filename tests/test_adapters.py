@@ -326,7 +326,7 @@ def test_html_adapter_item_mode_with_inline_entries():
 
 def test_html_adapter_item_mode_with_links_and_date_text():
     page = """<html><body>
-      <div class="menu-card"><a href="/en/blog/kimi-k3-2-flash"></a><h2>Kimi K3.2 Flash</h2><p>2026-12-22</p></div>
+      <div class="menu-card"><a href="/en/blog/kimi-k3-2-flash"></a><h2>Kimi K3.2 Flash</h2><time datetime="2026-12-22">Dec 22, 2026</time></div>
       <div class="menu-card"><a href="/en/blog/kimi-k3-2-flash"></a><h2>Kimi K3.2 Flash (dup)</h2><p>2026-12-22</p></div>
       <div class="menu-card"><a href="/en/blog/kimi-k3-1-pro"></a><h2>Kimi K3.1 Pro</h2><p>2026-10-24</p></div>
     </body></html>"""
@@ -350,6 +350,7 @@ def test_html_adapter_item_mode_with_links_and_date_text():
     assert [it.title for it in result.items] == ["Kimi K3.2 Flash", "Kimi K3.1 Pro"]
     assert result.items[0].url == "https://www.kimi.com/en/blog/kimi-k3-2-flash"
     assert result.items[0].published_at.date().isoformat() == "2026-12-22"
+    assert result.items[1].published_at.date().isoformat() == "2026-10-24"
 
 
 def test_hn_front_page_filters():

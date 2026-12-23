@@ -1,12 +1,6 @@
 # AI Daily — 极简 AI 垂直信息流
 
-设计文档与参考图（`docs/`）：
-- [docs/设计方案v1.0.md](docs/设计方案v1.0.md) — 产品方案
-- [docs/设计方案v1.0-详案.md](docs/设计方案v1.0-详案.md) — 详细设计（数据管线、信源体系、增删入口、UI 与交互详设）
-- [docs/组件与服务清单及后续规划.md](docs/组件与服务清单及后续规划.md) — 组件/第三方服务、约束限额与下一步规划
-- [docs/信息源清单.md](docs/信息源清单.md) — 当前全部信息源清单（**增删/启停信源时请同步更新**，CI 有校验）
-- [docs/参考图1.png](docs/参考图1.png) — 信息流悬浮卡片参考
-- [docs/参考图2.jpg](docs/参考图2.jpg) — 话题详情页参考
+设计文档与参考图保存在本地 `docs/` 目录（已加入 `.gitignore`，不随仓库分发）。
 
 当前阶段：**M2 + M3 已实现并上线**
 - 线上前端（Cloudflare Pages）：https://ai-daily-c65.pages.dev
@@ -126,7 +120,6 @@ python -m pipeline sources remove  x_karpathy
 ## 目录
 
 ```
-docs/              设计方案 + 参考图
 config/            sources.yaml（信源） tags.yaml（标签） pipeline.yaml（阈值/权重/正文补全）
 pipeline/
   adapters/        rss / html / hn / github_trending / huggingface / x_account

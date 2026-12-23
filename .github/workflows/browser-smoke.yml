@@ -52,13 +52,7 @@ jobs:
                   ns = tree.css(sel)
                   print("DOM", sel, len(ns), [n.text(separator=' ', strip=True)[:70] for n in ns[:4]])
               for li in tree.css("li[id]")[:1]:
-                  print("LI", li.attributes.get("id"), (li.attributes.get("class") or "")[:60])
-                  for i, ch in enumerate(li.iter()):
-                      if ch is li or i == 0:
-                          continue
-                      if i > 25:
-                          break
-                      print("  CH", ch.tag, (ch.attributes.get("class") or "")[:40], "|", ch.text(separator=" ", strip=True)[:100])
+                  print("LIHTML", li.html[:900].replace("\n", " "))
           except Exception as exc:
               print("DOM inspect skipped:", type(exc).__name__, exc)
           PY

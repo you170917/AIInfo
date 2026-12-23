@@ -136,11 +136,11 @@ async function handleNewsList(request, env, ctx, url) {
     binds.push(vendor);
   }
   if (since) {
-    where.push("published_at >= ?");
+    where.push("datetime(published_at) >= datetime(?)");
     binds.push(toBeijingIso(since));
   }
   if (cursor) {
-    where.push("(published_at < ? OR (published_at = ? AND id < ?))");
+    where.push("(datetime(published_at) < datetime(?) OR (datetime(published_at) = datetime(?) AND id < ?))");
     binds.push(cursor.published_at, cursor.published_at, cursor.id);
   }
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
@@ -151,7 +151,7 @@ async function handleNewsList(request, env, ctx, url) {
            (SELECT COUNT(*) FROM item_links il WHERE il.event_key = items.event_key) AS related_links
     FROM items
     ${whereSql}
-    ORDER BY published_at DESC, id DESC
+    ORDER BY datetime(published_at) DESC, id DESC
     LIMIT ?`;
   binds.push(limit + 1);
   const res = await env.DB.prepare(sql).bind(...binds).all();
@@ -167,12 +167,12 @@ async function handleNewsList(request, env, ctx, url) {
     vendor: r.vendor,
     source: { id: r.source_id, name: r.source_name, url: r.source_url },
     related_count: 1 + Number(r.related_links || 0),
-    published_at: r.published_at,
+    published_at: toBeijingIso(r.published_at),
     is_ad: !!r.is_ad,
     ad: r.is_ad ? safeJsonParse(r.ad_payload_json, null) : undefined,
   }));
   const last = page[page.length - 1];
-  const nextCursor = hasMore && last ? encodeCursor(last.published_at, last.id) : null;
+  const nextCursor = hasMore && last ? encodeCursor(toBeijingIso(last.published_at), last.id) : null;
   return cachedJson(cacheKey, ctx, { items, next_cursor: nextCursor, has_more: hasMore });
 }
 
@@ -191,20 +191,20 @@ async function handleNewsDetail(request, env, ctx, url, idParam) {
   if (!row) return errorResp("NOT_FOUND", "话题不存在或已下线", 404);
 
   const linksRes = await env.DB.prepare(
-    "SELECT * FROM item_links WHERE event_key = ? ORDER BY (published_at IS NULL), published_at DESC"
+    "SELECT * FROM item_links WHERE event_key = ? ORDER BY (published_at IS NULL), datetime(published_at) DESC"
   ).bind(row.event_key).all();
   const links = linksRes.results || [];
 
   const timeline = [
     {
-      time: row.published_at,
+      time: toBeijingIso(row.published_at),
       title: row.raw_title || row.title_zh,
       source_name: row.source_name,
       url: row.source_url,
       is_primary: true,
     },
     ...links.map((l) => ({
-      time: l.published_at,
+      time: toBeijingIso(l.published_at),
       title: l.title || l.source_name,
       source_name: l.source_name,
       url: l.source_url,
@@ -221,7 +221,7 @@ async function handleNewsDetail(request, env, ctx, url, idParam) {
     tag: row.tag,
     importance: row.importance,
     vendor: row.vendor,
-    published_at: row.published_at,
+    published_at: toBeijingIso(row.published_at),
     source: {
       title: row.raw_title || row.title_zh,
       domain: domainOf(row.source_url),
@@ -427,14 +427,14 @@ async function handleRecentItems(request, env, url) {
   const since = toBeijingIso(new Date(Date.now() - hours * 3600 * 1000));
   const res = await env.DB.prepare(
     `SELECT event_key, source_id, source_url, raw_title, title_zh, simhash, published_at
-     FROM items WHERE is_ad = 0 AND published_at >= ? ORDER BY published_at DESC LIMIT ?`
+     FROM items WHERE is_ad = 0 AND datetime(published_at) >= datetime(?) ORDER BY datetime(published_at) DESC LIMIT ?`
   )
     .bind(since, limit)
     .all();
   const linksRes = await env.DB.prepare(
     `SELECT il.event_key, il.source_url FROM item_links il
      JOIN items i ON i.event_key = il.event_key
-     WHERE i.is_ad = 0 AND i.published_at >= ? LIMIT 2000`
+     WHERE i.is_ad = 0 AND datetime(i.published_at) >= datetime(?) LIMIT 2000`
   )
     .bind(since)
     .all();

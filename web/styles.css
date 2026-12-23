@@ -241,15 +241,11 @@ body.detail-mode .topbar {
 .meta-sources { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .meta-source {
   color: var(--muted);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent);
   white-space: nowrap;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.meta-source:hover { color: var(--accent); text-decoration-color: currentColor; }
 .share-btn { margin-right: -6px; }
 
 .card-ad .ad-badge {

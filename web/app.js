@@ -304,10 +304,7 @@
     }
     if (!links.length) return "";
     return `<span class="meta-sources">${links
-      .map(
-        (url) =>
-          `<a class="meta-source" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${esc(mediaLabel(url))}</a>`
-      )
+      .map((url) => `<span class="meta-source">${esc(mediaLabel(url))}</span>`)
       .join('<span class="meta-dot">·</span>')}</span>`;
   }
 
@@ -354,10 +351,6 @@
     const list = document.getElementById("feed-list");
     if (!list) return;
     list.addEventListener("click", (ev) => {
-      if (ev.target.closest(".meta-source")) {
-        ev.stopPropagation();
-        return;
-      }
       const shareBtn = ev.target.closest(".share-btn");
       if (shareBtn) {
         ev.stopPropagation();
@@ -377,7 +370,6 @@
     });
     list.addEventListener("keydown", (ev) => {
       if (ev.key !== "Enter" && ev.key !== " ") return;
-      if (ev.target.closest(".meta-source")) return;
       const card = ev.target.closest(".card[data-id]");
       if (card) {
         ev.preventDefault();

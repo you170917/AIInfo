@@ -185,21 +185,25 @@
   function renderTopbar(kind) {
     if (kind === "detail") {
       topSlot.innerHTML = `<header class="topbar">
-        <div class="topbar-left"><button class="back-btn" id="backBtn" aria-label="返回">${ICONS.back}</button></div>
-        <div class="topbar-center">话题详情</div>
-        <div class="topbar-right"></div>
+        <div class="topbar-inner">
+          <div class="topbar-left"><button class="back-btn" id="backBtn" aria-label="返回">${ICONS.back}</button></div>
+          <div class="topbar-center">话题详情</div>
+          <div class="topbar-right"></div>
+        </div>
       </header>`;
       const backBtn = document.getElementById("backBtn");
       if (backBtn) backBtn.addEventListener("click", goBack);
       return;
     }
     topSlot.innerHTML = `<header class="topbar">
-      <div class="topbar-left"><span class="avatar" aria-hidden="true">AI</span></div>
-      <div class="topbar-center">AI Daily</div>
-      <div class="topbar-right">
-        <button class="pill-btn" id="menuBtn" aria-label="打开菜单">
-          ${ICONS.more}<span class="pill-divider"></span>${ICONS.target}
-        </button>
+      <div class="topbar-inner">
+        <div class="topbar-left"><span class="avatar" aria-hidden="true">AI</span></div>
+        <div class="topbar-center">AI Daily</div>
+        <div class="topbar-right">
+          <button class="pill-btn" id="menuBtn" aria-label="打开菜单">
+            ${ICONS.more}<span class="pill-divider"></span>${ICONS.target}
+          </button>
+        </div>
       </div>
     </header>`;
     const menuBtn = document.getElementById("menuBtn");

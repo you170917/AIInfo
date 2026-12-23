@@ -15,7 +15,7 @@ from pydantic import ValidationError
 
 from pipeline.adapters import ADAPTERS, RunContext
 from pipeline.adapters.base import parse_datetime
-from pipeline.clean import clean_item, sha1
+from pipeline.clean import BEIJING_TZ, clean_item, sha1
 from pipeline.config import (
     PROJECT_ROOT,
     ConfigError,
@@ -177,6 +177,15 @@ def _iso(dt: datetime | None) -> str | None:
     return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _iso_beijing(dt: datetime | None) -> str | None:
+    """发布时间统一序列化为北京时间（+08:00，固定秒级格式便于 D1 字符串排序）。"""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(BEIJING_TZ).strftime("%Y-%m-%dT%H:%M:%S+08:00")
+
+
 def _build_item_payloads(events: list[Event], now: datetime, sources_map: dict[str, SourceConfig]) -> list[dict]:
     now_iso = _iso(now)
     payloads: list[dict] = []
@@ -193,7 +202,7 @@ def _build_item_payloads(events: list[Event], now: datetime, sources_map: dict[s
                 "source_name": r.source_name,
                 "source_url": r.source_url,
                 "title": r.title or r.source_name,
-                "published_at": _iso(r.published_at),
+                "published_at": _iso_beijing(r.published_at),
                 "is_primary": False,
             }
             for r in ev.related
@@ -214,7 +223,7 @@ def _build_item_payloads(events: list[Event], now: datetime, sources_map: dict[s
                 "source_type": p.source_type,
                 "source_url": p.url,
                 "source_tier": ev.tier,
-                "published_at": _iso(p.published_at) or now_iso,
+                "published_at": _iso_beijing(p.published_at) or _iso_beijing(now),
                 "first_seen_at": now_iso,
                 "updated_at": now_iso,
                 "score": ev.score,
@@ -654,7 +663,7 @@ def _event_to_dict(ev: Event) -> dict[str, Any]:
         "confidence": s.confidence if s else None,
         "score": ev.score,
         "source": {"id": p.source_id, "name": ev.source_name, "tier": ev.tier, "url": p.url},
-        "published_at": p.published_at.isoformat() if p.published_at else None,
+        "published_at": _iso_beijing(p.published_at),
         "raw_title": p.title,
         "related": [r.model_dump(mode="json") for r in ev.related],
         "status": s.status if s else "missing",

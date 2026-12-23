@@ -63,6 +63,16 @@
     const t = new Date(iso);
     return Number.isNaN(t.getTime()) ? null : t;
   }
+  function beijingDateParts(date) {
+    const parts = new Intl.DateTimeFormat("zh-CN", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+    }).formatToParts(date);
+    const get = (type) => Number((parts.find((p) => p.type === type) || {}).value);
+    return { year: get("year"), month: get("month"), day: get("day") };
+  }
   function timeAgo(iso) {
     const t = parseTime(iso);
     if (!t) return "";
@@ -70,9 +80,10 @@
     if (diff < 60) return "刚刚";
     if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
     if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
-    const now = new Date();
-    const sameYear = t.getFullYear() === now.getFullYear();
-    return `${t.getMonth() + 1} 月 ${t.getDate()} 日${sameYear ? "" : " " + t.getFullYear()}`;
+    const bj = beijingDateParts(t);
+    const nowBj = beijingDateParts(new Date());
+    const sameYear = bj.year === nowBj.year;
+    return `${bj.month} 月 ${bj.day} 日${sameYear ? "" : " " + bj.year}`;
   }
   function showToast(msg) {
     if (!toastEl) return;

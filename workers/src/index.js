@@ -69,6 +69,15 @@ function decodeCursor(cursor) {
   return null;
 }
 
+function toBeijingIso(value) {
+  if (value === null || value === undefined || value === "") return value;
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const b = new Date(d.getTime() + 8 * 3600 * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${b.getUTCFullYear()}-${p(b.getUTCMonth() + 1)}-${p(b.getUTCDate())}T${p(b.getUTCHours())}:${p(b.getUTCMinutes())}:${p(b.getUTCSeconds())}+08:00`;
+}
+
 function domainOf(url) {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -128,7 +137,7 @@ async function handleNewsList(request, env, ctx, url) {
   }
   if (since) {
     where.push("published_at >= ?");
-    binds.push(since);
+    binds.push(toBeijingIso(since));
   }
   if (cursor) {
     where.push("(published_at < ? OR (published_at = ? AND id < ?))");
@@ -332,10 +341,12 @@ async function handleItemsBatch(request, env) {
   if (!items) return errorResp("BAD_REQUEST", "body.items[] is required");
 
   const now = new Date().toISOString();
+  const nowBeijing = toBeijingIso(now);
   const stmts = [];
   for (const it of items) {
     const eventKey = String(it.event_key || "");
     if (!eventKey) continue;
+    const publishedAt = it.published_at ? toBeijingIso(it.published_at) : nowBeijing;
     stmts.push(
       env.DB.prepare(
         `INSERT INTO items (
@@ -367,7 +378,7 @@ async function handleItemsBatch(request, env) {
         it.source_type || "",
         it.source_url || "",
         Number(it.source_tier || 2),
-        it.published_at || now,
+        publishedAt,
         it.first_seen_at || now,
         it.updated_at || now,
         Number(it.score || 0),
@@ -394,7 +405,7 @@ async function handleItemsBatch(request, env) {
           l.source_name || "",
           l.source_url,
           l.title || null,
-          l.published_at || null,
+          l.published_at ? toBeijingIso(l.published_at) : null,
           l.is_primary ? 1 : 0
         )
       );
@@ -413,7 +424,7 @@ async function handleRecentItems(request, env, url) {
   if (request.method !== "GET") return errorResp("METHOD_NOT_ALLOWED", "GET only", 405);
   const hours = Math.min(24 * 14, Math.max(1, parseInt(url.searchParams.get("hours") || "72", 10) || 72));
   const limit = Math.min(1000, Math.max(1, parseInt(url.searchParams.get("limit") || "600", 10) || 600));
-  const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
+  const since = toBeijingIso(new Date(Date.now() - hours * 3600 * 1000));
   const res = await env.DB.prepare(
     `SELECT event_key, source_id, source_url, raw_title, title_zh, simhash, published_at
      FROM items WHERE is_ad = 0 AND published_at >= ? ORDER BY published_at DESC LIMIT ?`

@@ -2,11 +2,23 @@ from __future__ import annotations
 
 import hashlib
 import re
+from datetime import timedelta, timezone
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from selectolax.lexbor import LexborHTMLParser
 
 from pipeline.models import RawItem, utcnow
+
+# 信息发布时间统一按北京时间（UTC+8）入库与展示
+BEIJING_TZ = timezone(timedelta(hours=8))
+
+
+def to_beijing(dt):
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(BEIJING_TZ)
 
 TRACKING_PARAMS = {
     "ref",
@@ -146,10 +158,10 @@ def clean_item(item: RawItem) -> RawItem:
     content = truncate_content(html_to_text(item.content_text)) if item.content_text else ""
     language = detect_language(title + " " + content)
     if item.published_at is None:
-        published_at = fetched_at
+        published_at = to_beijing(fetched_at)
         time_estimated = True
     else:
-        published_at = item.published_at
+        published_at = to_beijing(item.published_at)
         time_estimated = item.time_estimated
     raw_id = item.raw_id or sha1(f"{item.source_id}:{item.external_id or canonical or title}")
     return item.model_copy(

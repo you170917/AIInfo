@@ -62,3 +62,29 @@ def test_clean_item_sets_defaults():
     assert cleaned.raw_id
     assert cleaned.time_estimated is True
     assert cleaned.published_at is not None
+
+
+def test_clean_item_converts_published_at_to_beijing_time():
+    from datetime import datetime, timezone
+
+    item = RawItem(
+        source_id="cohere_blog",
+        source_type="html",
+        external_id="x",
+        url="https://example.com/post",
+        title="Post",
+        content_text="Body",
+        published_at=datetime(2026, 12, 23, 11, 0, tzinfo=timezone.utc),
+    )
+    cleaned = clean_item(item)
+    assert cleaned.published_at is not None
+    assert cleaned.published_at.utcoffset().total_seconds() == 8 * 3600
+    assert cleaned.published_at.isoformat() == "2026-12-23T19:00:00+08:00"
+
+
+def test_payload_published_at_serialized_as_beijing_iso():
+    from datetime import datetime, timezone
+    from pipeline.run import _iso_beijing
+
+    assert _iso_beijing(datetime(2026, 12, 23, 11, 0, 5, 123456, tzinfo=timezone.utc)) == "2026-12-23T19:00:05+08:00"
+    assert _iso_beijing(None) is None

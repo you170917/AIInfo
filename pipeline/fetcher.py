@@ -148,6 +148,35 @@ def _to_httpx_response(status: int, headers: dict[str, str], content: bytes, url
     return httpx.Response(status_code=int(status), headers=h, content=content, request=req)
 
 
+_BROWSER_MANAGED_HEADERS = {
+    "user-agent", "accept", "accept-language", "accept-encoding", "sec-ch-ua", "sec-ch-ua-mobile",
+    "sec-ch-ua-platform", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "sec-fetch-user",
+    "upgrade-insecure-requests", "dnt", "connection", "referer", "host",
+}
+
+
+def _chrome_profile_headers(extra: dict[str, str] | None = None, referer: str | None = None) -> dict[str, str]:
+    profile = next((dict(p) for p in _PROFILES if "Chrome/" in p.get("User-Agent", "")), dict(_PROFILES[0]))
+    profile.setdefault("Sec-Fetch-Dest", "document")
+    profile.setdefault("Sec-Fetch-Mode", "navigate")
+    profile.setdefault("Sec-Fetch-Site", "same-origin" if referer else "none")
+    profile.setdefault("Sec-Fetch-User", "?1")
+    profile.setdefault("Upgrade-Insecure-Requests", "1")
+    for k, v in (extra or {}).items():
+        if v is None:
+            continue
+        if k.lower() in _BROWSER_MANAGED_HEADERS:
+            if k.lower() == "accept":
+                profile["Accept"] = v
+            elif k.lower() == "referer":
+                profile["Referer"] = v
+            continue
+        profile[k] = v
+    if referer:
+        profile["Referer"] = referer
+    return profile
+
+
 def curl_get(
     url: str,
     *,
@@ -155,19 +184,30 @@ def curl_get(
     headers: dict[str, str] | None = None,
     timeout: float = 20.0,
 ) -> httpx.Response | None:
-    """使用 curl_cffi 模拟真实浏览器 TLS/HTTP2 指纹发起 GET；未安装/失败返回 None。"""
+    """使用 curl_cffi 模拟真实 Chrome TLS/HTTP2 指纹发起 GET；未安装/全部失败返回 None。
+
+    注意：传入的 headers 中浏览器画像字段会被忽略，统一使用与 curl_cffi impersonate=chrome 匹配的
+    Chrome 请求头（UA/TLS 不一致反而更容易被风控识别），仅保留 Authorization/条件请求等调用方字段。
+    """
     try:
         from curl_cffi import requests as cffi_requests
     except Exception:
         return None
-    for impersonate in ("chrome", "chrome136", "chrome131", "safari17_0"):
+    extra = headers or {}
+    referer = extra.get("Referer") or extra.get("referer")
+    last: httpx.Response | None = None
+    for impersonate in ("chrome", "chrome124", "chrome120"):
         try:
+            h = _chrome_profile_headers(extra, referer=referer)
             with cffi_requests.Session(impersonate=impersonate) as sess:
-                r = sess.get(url, params=params, headers=headers or {}, timeout=timeout, allow_redirects=True)
-                return _to_httpx_response(r.status_code, dict(r.headers), r.content, str(r.url))
+                r = sess.get(url, params=params, headers=h, timeout=timeout, allow_redirects=True)
+                resp = _to_httpx_response(r.status_code, dict(r.headers), r.content, str(r.url))
+            last = resp
+            if not is_blocked_response(resp):
+                return resp
         except Exception:
             continue
-    return None
+    return last
 
 
 def browser_get(

@@ -168,12 +168,7 @@ def request_with_retry(
             # 1) curl_cffi 浏览器 TLS 指纹回退
             if allow_curl and not curl_tried:
                 curl_tried = True
-                alt = fetcher.curl_get(
-                    url,
-                    params=params,
-                    headers=fetcher.build_headers(headers, enabled=True),
-                    timeout=timeout,
-                )
+                alt = fetcher.curl_get(url, params=params, headers=headers, timeout=timeout)
                 if alt is not None:
                     fetcher.bump(ctx.fetch_stats, "curl_cffi")
                     if not fetcher.is_blocked_response(alt):

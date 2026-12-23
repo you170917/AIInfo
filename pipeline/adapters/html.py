@@ -145,7 +145,8 @@ class HtmlAdapter(BaseAdapter):
     ) -> FetchResult:
         """单页多条目模式：列表页节点本身即包含标题/正文/日期/链接（更新日志、Blog 卡片列表等）。"""
         tree = LexborHTMLParser(html)
-        for tag in tree.css("script, style, noscript, svg, template"):
+        strip_sel = "script, style, svg, template" if parser.keep_noscript else "script, style, noscript, svg, template"
+        for tag in tree.css(strip_sel):
             tag.decompose()
         list_url = canonicalize_url(source.url or base_url)
         list_parts = urlsplit(list_url)
@@ -296,7 +297,8 @@ class HtmlAdapter(BaseAdapter):
         tree = LexborHTMLParser(html)
         jsonld_dt = _jsonld_date(tree)
         # 去掉脚本/样式等非正文节点（部分站点把内联 CSS 嵌在 article 里，会污染正文与摘要）
-        for tag in tree.css("script, style, noscript, svg, template"):
+        strip_sel = "script, style, svg, template" if parser.keep_noscript else "script, style, noscript, svg, template"
+        for tag in tree.css(strip_sel):
             tag.decompose()
         title = ""
         if parser.title_selector:

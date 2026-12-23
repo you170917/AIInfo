@@ -21,7 +21,7 @@ defaults:
 x_provider:
   type: twittrapi       # none | twittrapi | socialdata | third_party | rsshub | official
   monthly_budget_usd: 10
-  max_requests_per_run: 3      # 每轮最多 3 个请求（17 个账号 1 个请求即可覆盖）
+  max_requests_per_run: 3      # 每轮最多 3 个请求（20 个启用账号正好 1 个批量请求覆盖）
   max_tweets_per_run: 200
   first_run_lookback_hours: 24
   count_per_user: 20
@@ -655,6 +655,253 @@ sources:
     tag_hint: "技术观点"
     max_items_per_run: 6
 
+  # ---------------- 视觉 / 语音 / 小模型 / 行业应用（T1 / T2） ----------------
+  # 覆盖大模型之外的典型 AI 方向：传统 CV（检测/分割/OCR/姿态/工业质检/医疗影像）、
+  # 语音识别、端侧小模型、机器人、时间序列与表格小模型；均做标题/正文过滤控制噪音
+
+  - id: ultralytics_blog
+    name: "Ultralytics Blog (YOLO)"
+    type: rss
+    url: "https://www.ultralytics.com/blog/rss.xml"
+    vendor: "Ultralytics"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 4
+    filter:
+      # 过滤许可条款/协议对比等 SEO 类文章，只保留模型、部署与行业落地内容
+      exclude_title_regex: '\b(licens|OEM|integrator|RTSP|RTMP|protocol)\b'
+
+  - id: roboflow_blog
+    name: "Roboflow Blog"
+    type: rss
+    url: "https://blog.roboflow.com/rss/"
+    vendor: "Roboflow"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 3
+    filter:
+      # 只保留视觉模型/检测分割/端侧部署/行业案例相关文章，过滤产品操作与 API 教程
+      include_title_regex: '\b(SAM|YOLO|RF-DETR|DINO|Florence|vision|model|models|detect|detection|segment|segmentation|OCR|depth|pose|LiDAR|inspection|redact|count|measure|benchmark|edge|Jetson|Raspberry Pi|deploy|deployment|fine-tun|dataset)\b'
+
+  - id: paddleocr_releases
+    name: "PaddleOCR Releases"
+    type: rss
+    url: "https://github.com/PaddlePaddle/PaddleOCR/releases.atom"
+    vendor: "PaddlePaddle"
+    tier: 1
+    tag_hint: "开源项目"
+    max_items_per_run: 3
+    filter:
+      include_title_regex: '^v\d+\.\d+\.\d+$'
+      min_content_chars: 500
+
+  - id: mediapipe_releases
+    name: "MediaPipe Releases"
+    type: rss
+    url: "https://github.com/google-ai-edge/mediapipe/releases.atom"
+    vendor: "Google"
+    tier: 2
+    tag_hint: "开源项目"
+    max_items_per_run: 3
+    filter:
+      min_content_chars: 500
+      exclude_title_regex: 'rc|alpha|beta|preview'
+
+  - id: anomalib_releases
+    name: "Anomalib Releases"
+    type: rss
+    url: "https://github.com/open-edge-platform/anomalib/releases.atom"
+    vendor: "Intel OpenVINO"
+    tier: 2
+    tag_hint: "开源项目"
+    max_items_per_run: 3
+    filter:
+      min_content_chars: 1000
+      exclude_title_regex: 'rc|alpha|beta|preview'
+
+  - id: docling_releases
+    name: "Docling Releases"
+    type: rss
+    url: "https://github.com/docling-project/docling/releases.atom"
+    vendor: "IBM"
+    tier: 2
+    tag_hint: "开源项目"
+    max_items_per_run: 2
+    filter:
+      # 只保留 x.y.0 的正式版本，过滤每日补丁版本
+      exclude_title_regex: '^v?\d+\.\d+\.[1-9]\d*$|rc|alpha|beta|preview'
+      min_content_chars: 600
+
+  - id: mineru_releases
+    name: "MinerU Releases"
+    type: rss
+    url: "https://github.com/opendatalab/MinerU/releases.atom"
+    vendor: "OpenDataLab"
+    tier: 2
+    tag_hint: "开源项目"
+    max_items_per_run: 2
+    filter:
+      # 只保留 x.y.0 的正式版本，过滤每日补丁版本
+      exclude_title_regex: '^MinerU \d+\.\d+\.[1-9]\d*$|rc|alpha|beta|preview'
+      min_content_chars: 600
+
+  - id: monai_releases
+    name: "MONAI Releases"
+    type: rss
+    url: "https://github.com/Project-MONAI/MONAI/releases.atom"
+    vendor: "Project MONAI"
+    tier: 2
+    tag_hint: "开源项目"
+    max_items_per_run: 2
+    filter:
+      exclude_title_regex: 'rc|alpha|beta|preview'
+      min_content_chars: 500
+
+  - id: funasr_releases
+    name: "FunASR Releases"
+    type: rss
+    url: "https://github.com/modelscope/FunASR/releases.atom"
+    vendor: "Alibaba ModelScope"
+    tier: 2
+    tag_hint: "开源项目"
+    max_items_per_run: 2
+    filter:
+      # 只保留主版本线 vX.Y.Z，过滤 ONNX/Torch runtime 子包与补丁噪音
+      include_title_regex: '^v\d+\.\d+\.\d+$'
+      min_content_chars: 1000
+      exclude_title_regex: 'rc|alpha|beta|preview'
+
+  - id: whispercpp_releases
+    name: "whisper.cpp Releases"
+    type: rss
+    url: "https://github.com/ggml-org/whisper.cpp/releases.atom"
+    vendor: "ggml"
+    tier: 2
+    tag_hint: "开源项目"
+    max_items_per_run: 2
+    filter:
+      # 只保留正式版本，过滤每日构建号
+      include_title_regex: '^v\d+\.\d+\.\d+$'
+      min_content_chars: 500
+
+  - id: ai2_blog
+    name: "Ai2 Blog (Molmo / OLMo)"
+    type: rss
+    url: "https://allenai.org/rss.xml"
+    vendor: "Ai2"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 4
+
+  - id: liquid_ai_blog
+    name: "Liquid AI Blog (LFM)"
+    type: html
+    url: "https://www.liquid.ai/blog"
+    vendor: "Liquid AI"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 4
+    parser:
+      base_url: "https://www.liquid.ai"
+      list_selector: "a[href^='/blog/']"
+      link_regex: "^/blog/[^/?#]+/?$"
+      title_selector: "h1"
+      content_selector: "article"
+      max_detail_fetches: 4
+
+  - id: microsoft_research_blog
+    name: "Microsoft Research Blog"
+    type: rss
+    url: "https://www.microsoft.com/en-us/research/blog/feed/"
+    vendor: "Microsoft Research"
+    tier: 2
+    tag_hint: "研究论文"
+    max_items_per_run: 3
+    filter:
+      # 该博客覆盖面很广，只保留小模型/端侧/视觉/语音/高效推理相关研究
+      include_title_regex: '\b(phi|bitnet|bit-?net|t-?mac|small (?:language )?model|slm|on-device|edge (?:ai|model)|distill|quantiz|multimodal|vision|vlm|speech|audio|asr|tts)\b'
+
+  - id: apple_ml_research
+    name: "Apple Machine Learning Research"
+    type: rss
+    url: "https://machinelearning.apple.com/rss.xml"
+    vendor: "Apple"
+    tier: 2
+    tag_hint: "研究论文"
+    max_items_per_run: 3
+    filter:
+      # 只保留端侧/视觉/语音/小模型/高效推理相关论文
+      include_title_regex: '\b(fastvlm|on-device|vision|image|video|photo|speech|audio|asr|tts|vlm|small|efficient|quantiz|distill|mlx|core ml)\b'
+
+  - id: nvidia_dev_blog
+    name: "NVIDIA Technical Blog"
+    type: rss
+    url: "https://developer.nvidia.com/blog/feed/"
+    vendor: "NVIDIA"
+    tier: 2
+    tag_hint: "产品更新"
+    max_items_per_run: 3
+    filter:
+      # 只保留 Nemotron 小模型、Jetson 端侧、视觉/语音与机器人相关技术文章
+      include_title_regex: '\b(nemotron|jetson|tensorrt|deepstream|isaac|groot|yolo|vision|vlm|ocr|segmentation|detection|speech|asr|tts|whisper|edge|on-device|small language|multimodal|robot)\b'
+
+  - id: openbmb_news
+    name: "OpenBMB News (MiniCPM)"
+    type: html
+    url: "https://www.openbmb.cn/news"
+    vendor: "OpenBMB"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 4
+    parser:
+      base_url: "https://www.openbmb.cn"
+      list_selector: "a[href^='/blog/']"
+      link_regex: "^/blog/[^/?#]+/?$"
+      title_selector: "h1"
+      content_selector: "article"
+      keep_noscript: true
+      max_detail_fetches: 4
+
+  - id: lerobot_releases
+    name: "LeRobot Releases"
+    type: rss
+    url: "https://github.com/huggingface/lerobot/releases.atom"
+    vendor: "Hugging Face"
+    tier: 2
+    tag_hint: "开源项目"
+    max_items_per_run: 2
+    filter:
+      min_content_chars: 1000
+      exclude_title_regex: 'rc|alpha|beta|preview'
+
+  - id: nixtla_blog
+    name: "Nixtla Blog (Time Series)"
+    type: html
+    url: "https://www.nixtla.io/blog"
+    vendor: "Nixtla"
+    tier: 2
+    tag_hint: "技术观点"
+    max_items_per_run: 3
+    parser:
+      base_url: "https://www.nixtla.io"
+      list_selector: "a[href^='/blog/']"
+      link_regex: "^/blog/[^/?#]+/?$"
+      content_selector: "article"
+      max_detail_fetches: 3
+
+  - id: tabpfn_releases
+    name: "TabPFN Releases"
+    type: rss
+    url: "https://github.com/priorlabs/tabpfn/releases.atom"
+    vendor: "Prior Labs"
+    tier: 2
+    tag_hint: "开源项目"
+    max_items_per_run: 3
+    filter:
+      # 过滤自动生成的 benchmark 结果 release，只保留正式版本
+      include_title_regex: '^v\d+\.\d+\.\d+$'
+      min_content_chars: 500
+
   # ---------------- 厂商负责人 / 官方 X 账号（T0 / T1） ----------------
   # 未配置 X Provider 前统一 enabled: false；配置好后逐个打开
   - id: x_openai
@@ -841,6 +1088,37 @@ sources:
     tier: 1
     enabled: true
 
+  # ---------------- 视觉 / 小模型官方 X 账号（T1） ----------------
+  - id: x_ultralytics
+    name: "Ultralytics (@ultralytics)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "ultralytics"
+    options: { user_id: "2342591304" }
+    vendor: "Ultralytics"
+    tier: 1
+    enabled: true
+
+  - id: x_roboflow
+    name: "Roboflow (@roboflow)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "roboflow"
+    options: { user_id: "1144354342532722689" }
+    vendor: "Roboflow"
+    tier: 1
+    enabled: true
+
+  - id: x_allen_ai
+    name: "Ai2 (@allen_ai)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "allen_ai"
+    options: { user_id: "3442793834" }
+    vendor: "Ai2"
+    tier: 1
+    enabled: true
+
   # ---------------- 社区榜单（T2 / T3） ----------------
   - id: hn_front
     name: "Hacker News Front Page"
@@ -852,7 +1130,7 @@ sources:
       mode: front_page
       min_points: 30
       require_ai_keywords: true
-      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "Grok", "GLM", "agent", "model", "diffusion", "transformer", "RAG", "MCP", "Hugging Face", "Cursor", "Perplexity", "Kimi", "Ollama", "Codex", "Copilot", "ElevenLabs"]
+      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "Grok", "GLM", "agent", "model", "diffusion", "transformer", "RAG", "MCP", "Hugging Face", "Cursor", "Perplexity", "Kimi", "Ollama", "Codex", "Copilot", "ElevenLabs", "YOLO", "computer vision", "object detection", "segmentation", "OCR", "DINO", "SAM", "VLM", "Whisper", "speech recognition", "robotics", "Molmo", "MiniCPM", "SmolLM", "Nemotron", "Mamba", "RWKV", "on-device"]
 
   - id: hn_ai_search
     name: "Hacker News AI Stories"
@@ -865,7 +1143,7 @@ sources:
       min_points: 10
       lookback_hours: 1
       lookback_hours_first_run: 12
-      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "xAI", "Grok", "GLM", "agent", "RAG", "diffusion", "Cursor", "Perplexity", "Kimi", "Ollama", "Codex", "Copilot", "MCP"]
+      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "xAI", "Grok", "GLM", "agent", "RAG", "diffusion", "Cursor", "Perplexity", "Kimi", "Ollama", "Codex", "Copilot", "MCP", "YOLO", "computer vision", "object detection", "OCR", "VLM", "Whisper"]
 
   - id: gh_trending
     name: "GitHub Trending"
@@ -875,10 +1153,10 @@ sources:
     max_items_per_run: 15
     options:
       since: daily
-      ai_keywords: ["llm", "agent", "ai", "rag", "diffusion", "transformer", "gpt", "model", "mcp", "voice", "vision", "machine learning", "neural", "deep learning", "openai", "claude", "gemini", "deepseek", "qwen"]
+      ai_keywords: ["llm", "agent", "ai", "rag", "diffusion", "transformer", "gpt", "model", "mcp", "voice", "vision", "machine learning", "neural", "deep learning", "openai", "claude", "gemini", "deepseek", "qwen", "yolo", "ultralytics", "roboflow", "sam2", "sam3", "dino", "dinov2", "dinov3", "segmentation", "object detection", "ocr", "document ai", "vlm", "whisper", "speech", "tts", "asr", "on-device", "edge ai", "quantization", "small language model", "slm", "molmo", "smollm", "minicpm", "nemotron", "lfm", "tabpfn", "anomalib", "mamba", "rwkv", "cnn", "rnn", "vision language model", "pose estimation", "depth estimation", "anomaly detection"]
       fallback_min_stars: 200
       fallback_days: 7
-      fallback_keywords: ["llm", "ai agent", "machine learning"]
+      fallback_keywords: ["llm", "ai agent", "machine learning", "computer vision", "yolo", "vision language model", "small language model"]
 
   - id: hf_models
     name: "HuggingFace Trending Models"

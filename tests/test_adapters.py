@@ -456,6 +456,32 @@ def test_html_adapter_jsonld_date():
     assert "Hello" in item.title
 
 
+def test_html_adapter_keep_noscript():
+    html = """<html><head><meta property="og:title" content="Title · Site"></head><body>
+    <noscript><article><h1>Real Title</h1><time datetime="2026-12-21">2026-12-21</time>
+    <p>本文正文位于 noscript 静态兜底页中，包含足够长的内容用于验证标题、日期与正文抽取是否正常。</p></article></noscript>
+    </body></html>"""
+
+    def parser(**kw):
+        return HtmlParserConfig(
+            base_url="https://example.com",
+            title_selector="h1",
+            content_selector="article",
+            **kw,
+        )
+
+    src = SourceConfig(id="ob", name="OB", type="html", url="https://example.com/news", parser=parser(keep_noscript=True))
+    item = ADAPTERS["html"]._extract_detail(src, src.parser, "https://example.com/blog/x", html, False)
+    assert item is not None
+    assert item.title == "Real Title"
+    assert item.published_at is not None and item.published_at.month == 12
+    assert "noscript 静态兜底页" in item.content_text
+
+    src_default = SourceConfig(id="ob2", name="OB2", type="html", url="https://example.com/news", parser=parser())
+    item2 = ADAPTERS["html"]._extract_detail(src_default, src_default.parser, "https://example.com/blog/x", html, False)
+    assert item2 is not None and "noscript 静态兜底页" not in item2.content_text
+
+
 def test_html_adapter_item_section_mode():
     html = """<div class="mdx-content-body">
     <h2 class="mdx-h2" id="a">2026-09-22 MiMo-V2.6 系列发布</h2>

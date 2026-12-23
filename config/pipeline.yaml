@@ -80,6 +80,41 @@ watched_vendors:
   - MiMo
   - 小米
   - 字节跳动
+  # 视觉 / 语音 / 小模型 / 行业应用（2026-12-23 新增）
+  - Ultralytics
+  - YOLO
+  - Roboflow
+  - PaddlePaddle
+  - PaddleOCR
+  - OpenVINO
+  - Anomalib
+  - IBM
+  - Docling
+  - OpenDataLab
+  - MinerU
+  - MONAI
+  - FunASR
+  - ModelScope
+  - ggml
+  - whisper.cpp
+  - Ai2
+  - Allen Institute
+  - Molmo
+  - OLMo
+  - Liquid AI
+  - LFM
+  - Microsoft Research
+  - Microsoft
+  - Apple
+  - NVIDIA
+  - Nemotron
+  - Jetson
+  - OpenBMB
+  - MiniCPM
+  - LeRobot
+  - Nixtla
+  - Prior Labs
+  - TabPFN
 
 # AI 相关性硬过滤（source tier <= skip_filter_tier_max 的官方源直接跳过此过滤）
 ai_filter:
@@ -167,6 +202,47 @@ ai_filter:
     - 阶跃星辰
     - 字节跳动
     - 小米
+    # 非 LLM 视觉 / 语音 / 小模型 / 行业应用关键词
+    - vision
+    - computer vision
+    - object detection
+    - segmentation
+    - image segmentation
+    - ocr
+    - document parsing
+    - yolo
+    - sam
+    - dino
+    - vlm
+    - vision-language
+    - small language model
+    - slm
+    - on-device
+    - edge ai
+    - quantization
+    - distillation
+    - speech
+    - asr
+    - tts
+    - whisper
+    - audio
+    - robotics
+    - robot
+    - anomaly detection
+    - medical imaging
+    - time series
+    - forecasting
+    - tabular
+    - monai
+    - ultralytics
+    - roboflow
+    - paddleocr
+    - funasr
+    - minicpm
+    - molmo
+    - nemotron
+    - liquid ai
+    - lerobot
 
 # 高信号词（命中越多 keyword_signal 越高）
 high_signal_keywords:
@@ -204,6 +280,17 @@ high_signal_keywords:
   - agent
   - agents
   - mcp
+  - vision
+  - computer vision
+  - detection
+  - segmentation
+  - ocr
+  - speech
+  - robotics
+  - on-device
+  - open weights
+  - open-weight
+  - sota
 
 llm:
   concurrency: 5

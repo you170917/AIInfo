@@ -66,6 +66,8 @@ class HtmlParserConfig(BaseModel):
     item_link_selector: str | None = None
     # 标题分节模式：item_selector 匹配章节标题（如 h2），正文取到下一个同级标题之前
     item_section_mode: bool = False
+    # 少数站点把静态正文放在 <noscript> 中（无 JS 兜底页），开启则保留 noscript 节点参与解析
+    keep_noscript: bool = False
 
 
 class SourceConfig(BaseModel):

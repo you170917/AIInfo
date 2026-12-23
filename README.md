@@ -92,17 +92,19 @@ python -m pipeline sources remove  x_karpathy
 ### X（Twitter）数据源：TwittrAPI
 
 `config/sources.yaml` 中 `x_provider.type: twittrapi`，密钥来自 `TWITTRAPI_API_KEY`（https://www.twittrapi.com ，$0.0001/次调用，新账号 $0.50 试用额度，速率 3 请求/秒）。
-- TwittrAPI 的 `/search` 需要首次充值后才可用，所以采用 trial 可用的批量时间线接口 `GET /user/tweets/for/users?userIds=...&count=20&format=simple`（一次最多 20 个用户，**按用户计费**：17 个账号每次约 $0.0017，每小时一轮约 $0.041/天，试用 $0.50 约够 12 天但 7 天后需充值）。
+- TwittrAPI 的 `/search` 需要首次充值后才可用，所以采用 trial 可用的批量时间线接口 `GET /user/tweets/for/users?userIds=...&count=20&format=simple`（一次最多 20 个用户，**按用户计费**：20 个启用账号每次约 $0.0020，每小时一轮约 $0.048/天，试用 $0.50 约够 10 天但 7 天后需充值）。
 - 各账号的数字 `user_id` 已预先解析并写入 `config/sources.yaml` 的 `options.user_id`（MiniMax 官方 handle 已更正为 `@MiniMax__AI`）；缺失时会自动按 handle 查询。
-- 接口没有 `since_id`，返回后按 `since_time` + 各源 `seen_ids` 做增量过滤，并排除回复/转推。[@elonmusk](https://x.com/elonmusk) 默认停用；17 个启用账号 = 12 个官方/负责人 + 5 个 AI 工具（Perplexity/Kimi/ElevenLabs/Runway/Suno）。
+- 接口没有 `since_id`，返回后按 `since_time` + 各源 `seen_ids` 做增量过滤，并排除回复/转推。[@elonmusk](https://x.com/elonmusk) 默认停用；20 个启用账号 = 12 个官方/负责人 + 5 个 AI 工具（Perplexity/Kimi/ElevenLabs/Runway/Suno）+ 3 个视觉/小模型账号（Ultralytics/Roboflow/Ai2），正好一次批量请求覆盖。
 
 ### 新增信源（2026-12-22 / 12-23）
 
-共 71 个信源（启用 69）：非 X 网站/API 源 53 个（含 1 个停用 `import_ai`）+ X 源 18 个（17 启用，`@elonmusk` 停用）。除原有厂商官方博客与 X 外，新增：
+共 93 个信源（启用 91）：非 X 网站/API 源 72 个（含 1 个停用 `import_ai`）+ X 源 21 个（20 启用，`@elonmusk` 停用）。除原有厂商官方博客与 X 外，新增：
 - **AI 工具/产品更新**：Cursor Changelog、Ollama Blog、GitHub Copilot Changelog、GitHub Blog AI & ML、Hugging Face Blog、Product Hunt · AI、Claude Code Releases（过滤纯 bugfix 版本）、Vercel Changelog、Codex Changelog & Releases、OpenCode Changelog、Pi Coding Agent Changelog；
 - **厂商官方**：Meta AI Blog（HTML，官方 RSS 非良构）、Mistral AI News（HTML）、Kimi Research Blog（`www.kimi.com/blog/`）、Kimi 资讯（`www.kimi.com/news/`）、Z.ai Release Notes（HTML 单页多条目解析）、Cohere Blog、ByteDance Seed Blog（JSON API）、Black Forest Labs Blog、Sakana AI Blog、阶跃星辰 StepFun News（SPA bundle 解析）、AI21 Labs Blog、LG AI Research Blog（JSON API）、Thinking Machines Lab（Connectionism 博客 + News）、Cognition Blog、Kyutai Blog、腾讯混元（JSON API）、TypeSafe AI Blog (JEV)、小米 MiMo 模型更新；
 - **高质量 AI 媒体/独立博客**：Simon Willison、Latent Space、One Useful Thing、Interconnects、Ahead of AI（Sebastian Raschka）、TechCrunch AI、The Verge AI、MIT Technology Review AI、Import AI（Substack 对 Actions IP 返回 Cloudflare 403，暂 `enabled: false`）；
-- **热门 AI 工具 X 账号**：Perplexity、Kimi、ElevenLabs、Runway、Suno。
+- **热门 AI 工具 X 账号**：Perplexity、Kimi、ElevenLabs、Runway、Suno；
+- **视觉 / 语音 / 小模型 / 行业应用**：Ultralytics Blog、Roboflow Blog、PaddleOCR Releases、MediaPipe Releases、Anomalib Releases、Docling Releases、MinerU Releases、MONAI Releases、FunASR Releases、whisper.cpp Releases、Ai2 Blog（Molmo/OLMo）、Liquid AI Blog（LFM）、Microsoft Research Blog、Apple ML Research、NVIDIA Technical Blog、OpenBMB News（MiniCPM）、LeRobot Releases、Nixtla Blog、TabPFN Releases；均配置标题/正文过滤以控制版本补丁与研究博客噪音；
+- **视觉 / 小模型 X 账号**：Ultralytics、Roboflow、Ai2（`@allen_ai`）。
 
 抓取频率：`defaults.fetch_interval_min: 10`（所有网站/API 源 10 分钟增量），每个 X 源显式 `fetch_interval_min: 60`（每小时一次；仍是一个批量请求，成本不变）；全部网站/API 源统一 10 分钟增量。
 定时任务：GitHub Actions `cron: "*/10 * * * *"`；Worker Cron `"5-59/10 * * * *"` 错峰兜底（每 10 分钟检查，9 分钟内无运行则由 `GITHUB_DISPATCH_TOKEN` 触发 `workflow_dispatch`）。

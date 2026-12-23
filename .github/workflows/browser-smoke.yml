@@ -53,6 +53,11 @@ jobs:
                   print("LIHTML", li.html[:900].replace("\n", " "))
               feeds = [(n.attributes.get("href"), n.attributes.get("type")) for n in tree.css("link[rel='alternate']")]
               print("FEEDS", feeds[:10])
+              metas = [(n.attributes.get("property") or n.attributes.get("name") or n.attributes.get("itemprop"), n.attributes.get("content") or n.attributes.get("datetime"))
+                       for n in tree.css("meta") if any(k in str(n.attributes).lower() for k in ("date", "time", "modified", "published"))]
+              print("METAS", metas[:15])
+              scripts = [n.attributes.get("src") for n in tree.css("script[src]")]
+              print("SCRIPTS", scripts[:15])
               anchors = []
               for a in tree.css("a[href]"):
                   href = a.attributes.get("href", "")

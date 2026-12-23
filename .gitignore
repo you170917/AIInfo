@@ -30,3 +30,6 @@ web/dist/
 
 # 本地会话记录
 claude记录.txt
+
+# 本地文档目录
+docs/

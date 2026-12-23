@@ -50,7 +50,8 @@ jobs:
                   hits = sorted(set(_re.findall(r'["\'`]([^"\'`]{0,120}(?:/api/|api/|news|blog|article)[^"\'`]{0,120})["\'`]', text)))
                   print("JSHITS", len(hits))
                   for h in hits[:120]:
-                      print("  H", h[:220])
+                      pos = text.find(h)
+                      print("  H", h[:220], "CTX", text[max(0, pos - 160):pos + 260].replace("\n", " ")[:420])
           try:
               from selectolax.lexbor import LexborHTMLParser
               html = curl_resp.text if curl_resp is not None and curl_resp.status_code == 200 else resp.text

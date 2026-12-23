@@ -42,7 +42,7 @@ jobs:
               assert resp.status_code == 200, f"unexpected status {resp.status_code}"
               assert "Example Domain" in resp.text, "page content not rendered"
               print("browser_get OK")
-          if url.endswith((".js", ".json", ".xml")):
+          if url.endswith((".js", ".json", ".xml")) or "/api/" in url:
               text = curl_resp.text if curl_resp is not None and curl_resp.status_code == 200 else resp.text
               print("TEXT", text[:2000])
               if url.endswith(".js"):

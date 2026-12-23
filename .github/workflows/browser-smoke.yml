@@ -42,9 +42,16 @@ jobs:
               assert resp.status_code == 200, f"unexpected status {resp.status_code}"
               assert "Example Domain" in resp.text, "page content not rendered"
               print("browser_get OK")
+          if url.endswith((".js", ".json", ".xml")):
+              text = curl_resp.text if curl_resp is not None and curl_resp.status_code == 200 else resp.text
+              print("TEXT", text[:6000])
           try:
               from selectolax.lexbor import LexborHTMLParser
               html = curl_resp.text if curl_resp is not None and curl_resp.status_code == 200 else resp.text
+              for s in LexborHTMLParser(html).css("script:not([src])"):
+                  body = (s.text() or "")
+                  if any(k in body.lower() for k in ("__nuxt__", "/api/", "news", "blog")):
+                      print("INLINE", body[:1200].replace("\n", " "))
               tree = LexborHTMLParser(html)
               for sel in ["article", "main", "h1", "h2", "h3", "time", "li[id]", "a[href*='/changelog']"]:
                   ns = tree.css(sel)

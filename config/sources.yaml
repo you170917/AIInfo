@@ -205,6 +205,227 @@ sources:
       item_link_selector: "a[href]"
       max_detail_fetches: 5
 
+  - id: cohere_blog
+    name: "Cohere Blog"
+    type: html
+    url: "https://cohere.com/blog"
+    vendor: "Cohere"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    # 列表页为静态 HTML；详情页正文在 article 中，发布时间在 JSON-LD（BlogPosting.datePublished）
+    parser:
+      base_url: "https://cohere.com"
+      list_selector: "a[href^='/blog/']"
+      link_regex: "^/blog/(?!(?:category|tag|page)/)[^/?#]+/?$"
+      content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: seed_blog
+    name: "ByteDance Seed Blog"
+    type: json_api
+    url: "https://seed.bytedance.com/api/get_article_list_v2"
+    vendor: "ByteDance Seed"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    # 字节 Seed 官网为 React 应用，列表走 JSON API；正文短，由 S2.5 抓详情页补全
+    options:
+      params: { article_type: 2, count: 20, order_desc: 1 }
+      items_path: "sub_article_list"
+      title_path: ["ArticleSubContentZh.Title", "ArticleSubContentEn.Title"]
+      content_path: ["ArticleSubContentZh.Abstract", "ArticleSubContentEn.Abstract"]
+      date_path: "ArticleMeta.PublishDate"
+      url_template: "https://seed.bytedance.com/zh/blog/{ArticleSubContentZh.TitleKey}"
+
+  - id: bfl_blog
+    name: "Black Forest Labs Blog"
+    type: html
+    url: "https://bfl.ai/blog"
+    vendor: "Black Forest Labs"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    parser:
+      base_url: "https://bfl.ai"
+      list_selector: "a[href^='/blog/']"
+      link_regex: "^/blog/[^/?#]+/?$"
+      content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: sakana_ai_blog
+    name: "Sakana AI Blog"
+    type: rss
+    url: "https://sakana.ai/feed.xml"
+    vendor: "Sakana AI"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+
+  - id: stepfun_news
+    name: "阶跃星辰 StepFun News"
+    type: stepfun
+    url: "https://www.stepfun.com/news"
+    vendor: "StepFun"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    # 官网 SPA，新闻数据内联在前端 index-*.js bundle 中
+
+  - id: ai21_blog
+    name: "AI21 Labs Blog"
+    type: html
+    url: "https://www.ai21.com/blog"
+    vendor: "AI21 Labs"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    parser:
+      base_url: "https://www.ai21.com"
+      list_selector: "a[href*='/blog/']"
+      link_regex: "^/blog/(?!(?:category|page)/)[^/?#]+/?$"
+      content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: lgresearch_blog
+    name: "LG AI Research Blog"
+    type: json_api
+    url: "https://www.lgresearch.ai/api/board/blog/list"
+    vendor: "LG AI Research"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    options:
+      params:
+        pg: 1
+        pgSz: 10
+        schExpsYn: "Y"
+        schLangTp: "en"
+        schExpsYmd: "{today_seoul}"
+        schCatgCd: "BAAACC"
+        sordFld: "sort"
+        sordMetd: "ASC"
+      items_path: "data.list"
+      title_path: "ttl"
+      content_path: "cont"
+      date_path: "rgstYmd"
+      id_path: "seq"
+      url_template: "https://www.lgresearch.ai/blog/view?seq={seq}"
+
+  - id: thinkingmachines_blog
+    name: "Thinking Machines Lab · Connectionism"
+    type: html
+    url: "https://thinkingmachines.ai/blog/"
+    vendor: "Thinking Machines Lab"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 5
+    parser:
+      base_url: "https://thinkingmachines.ai"
+      list_selector: "main a[href^='/blog/']"
+      link_regex: "^/blog/[^/?#]+/?$"
+      content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: thinkingmachines_news
+    name: "Thinking Machines Lab · News"
+    type: html
+    url: "https://thinkingmachines.ai/news/"
+    vendor: "Thinking Machines Lab"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    parser:
+      base_url: "https://thinkingmachines.ai"
+      list_selector: "main a[href^='/news/']"
+      link_regex: "^/news/[^/?#]+/?$"
+      content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: cognition_blog
+    name: "Cognition Blog"
+    type: html
+    url: "https://cognition.ai/blog"
+    vendor: "Cognition"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 5
+    parser:
+      base_url: "https://cognition.ai"
+      list_selector: "a[href^='/blog/']"
+      link_regex: "^/blog/[^/?#]+/?$"
+      date_selector: "time"
+      content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: kyutai_blog
+    name: "Kyutai Blog"
+    type: html
+    url: "https://kyutai.org/blog/"
+    vendor: "Kyutai"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    # 列表卡片自带标题、日期与摘要；详情页正文由客户端动态渲染，故直接从卡片抽取
+    parser:
+      base_url: "https://kyutai.org"
+      item_selector: "li[class*='aspect-square']"
+      item_title_selector: "span[class*='font-semibold']"
+      item_link_selector: "a[href]"
+      max_detail_fetches: 5
+
+  - id: tencent_hunyuan
+    name: "腾讯混元 Tencent Hunyuan"
+    type: json_api
+    url: "https://api.hunyuan.tencent.com/api/blog/publicList"
+    vendor: "Tencent Hunyuan"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    options:
+      method: POST
+      body: {}
+      headers:
+        Origin: "https://hunyuan.tencent.com"
+        Referer: "https://hunyuan.tencent.com/"
+      items_path: "data.list"
+      title_path: "title"
+      content_path: "content"
+      date_path: "displayPublishTime"
+      author_path: "author"
+      url_template: "https://hunyuan.tencent.com/research/{customUrl}"
+
+  - id: typesafe_blog
+    name: "TypeSafe AI Blog (JEV)"
+    type: html
+    url: "https://typesafe.ai/blog"
+    vendor: "TypeSafe AI"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    parser:
+      base_url: "https://typesafe.ai"
+      list_selector: "a[href*='/blog/']"
+      link_regex: "^/blog/[^/?#]+/?$"
+      date_selector: '[data-framer-name="Published date"]'
+      content_selector: '[data-framer-name="Main"]'
+      max_detail_fetches: 5
+
+  - id: xiaomi_mimo
+    name: "小米 MiMo (Xiaomi MiMo)"
+    type: html
+    url: "https://mimo.mi.com/docs/zh-CN/updates/model"
+    vendor: "Xiaomi MiMo"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    # 文档更新页为单页多条目：h2.mdx-h2 为每一条发布记录，正文到下一个 h2 之前
+    parser:
+      base_url: "https://mimo.mi.com"
+      item_selector: "h2.mdx-h2"
+      item_section_mode: true
+      max_detail_fetches: 5
+
   # ---------------- AI 工具 / 产品更新（T1 / T2） ----------------
   - id: cursor_changelog
     name: "Cursor Changelog"

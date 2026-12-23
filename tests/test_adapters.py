@@ -403,4 +403,208 @@ def test_x_account_without_provider_is_graceful():
 
 
 def test_all_adapters_registered():
-    assert set(ADAPTERS) == {"rss", "html", "hn", "github_trending", "huggingface", "x_account"}
+    assert set(ADAPTERS) == {"rss", "html", "hn", "github_trending", "huggingface", "x_account", "json_api", "stepfun"}
+
+
+def test_parse_datetime_day_month_year():
+    from pipeline.adapters.base import parse_datetime
+
+    dt = parse_datetime("8 December 2026")
+    assert dt is not None and (dt.year, dt.month, dt.day) == (2026, 12, 8)
+
+
+def test_rss_adapter_resolves_relative_links():
+    feed = """<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>
+    <item><title>Post A</title><link>/post-a/</link><guid>/post-a/</guid>
+    <pubDate>Tue, 15 Dec 2026 00:00:00 GMT</pubDate><description>hello</description></item>
+    </channel></rss>"""
+
+    def handler(request):
+        return httpx.Response(200, text=feed, headers={"content-type": "application/rss+xml"})
+
+    src = SourceConfig(id="s", name="S", type="rss", url="https://example.com/feed.xml")
+    res = ADAPTERS["rss"].fetch(src, SourceState(source_id="s"), make_ctx(handler))
+    assert len(res.items) == 1
+    assert res.items[0].url == "https://example.com/post-a/"
+
+
+def test_html_adapter_jsonld_date():
+    html = """<html><head><script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"BlogPosting","datePublished":"2026-12-15T08:00:00Z"}
+    </script></head><body><main><script type="application/ld+json">{"x":1}</script>
+    <article><h1>Hello</h1><p>Body text long enough for extraction.</p></article></main></body></html>"""
+
+    def handler(request):
+        return httpx.Response(200, text=html)
+
+    src = SourceConfig(
+        id="cohere",
+        name="Cohere",
+        type="html",
+        url="https://example.com/blog",
+        parser=HtmlParserConfig(
+            base_url="https://example.com",
+            list_selector="a[href^='/blog/']",
+            content_selector="article",
+        ),
+    )
+    res = ADAPTERS["html"].fetch(src, SourceState(source_id="cohere"), make_ctx(handler))
+    # 列表页无链接；直接验证详情提取函数
+    item = ADAPTERS["html"]._extract_detail(src, src.parser, "https://example.com/blog/x", html, False)
+    assert item is not None
+    assert item.published_at is not None and item.published_at.year == 2026
+    assert "Hello" in item.title
+
+
+def test_html_adapter_item_section_mode():
+    html = """<div class="mdx-content-body">
+    <h2 class="mdx-h2" id="a">2026-09-22 MiMo-V2.6 系列发布</h2>
+    <ul><li><p>mimo-v2.6-pro：旗舰模型</p></li></ul>
+    <h2 class="mdx-h2" id="b">2026-06-02 mimo-v2.5-asr 发布</h2>
+    <p>语音模型更新</p>
+    </div>"""
+
+    def handler(request):
+        return httpx.Response(200, text=html)
+
+    src = SourceConfig(
+        id="mimo",
+        name="MiMo",
+        type="html",
+        url="https://example.com/docs/updates",
+        parser=HtmlParserConfig(
+            base_url="https://example.com",
+            item_selector="h2.mdx-h2",
+            item_section_mode=True,
+            max_detail_fetches=5,
+        ),
+    )
+    res = ADAPTERS["html"].fetch(src, SourceState(source_id="mimo"), make_ctx(handler))
+    assert [it.title for it in res.items] == ["MiMo-V2.6 系列发布", "mimo-v2.5-asr 发布"]
+    assert res.items[0].published_at is not None and res.items[0].published_at.month == 9
+    assert "mimo-v2.6-pro" in res.items[0].content_text
+    assert "语音模型更新" in res.items[1].content_text
+    assert "mimo-v2.6-pro" not in res.items[1].content_text
+
+
+def test_json_api_adapter_get_nested_ms_timestamp():
+    payload = {
+        "sub_article_list": [
+            {
+                "ArticleMeta": {"PublishDate": 1797177600000},
+                "ArticleSubContentZh": {"Title": "Seed 新模型", "Abstract": "摘要内容", "TitleKey": "seed-new"},
+            }
+        ]
+    }
+
+    def handler(request):
+        assert request.method == "GET"
+        assert request.url.params.get("article_type") == "2"
+        return httpx.Response(200, json=payload)
+
+    src = SourceConfig(
+        id="seed",
+        name="Seed",
+        type="json_api",
+        url="https://example.com/api/list",
+        options={
+            "params": {"article_type": 2, "count": 20},
+            "items_path": "sub_article_list",
+            "title_path": ["ArticleSubContentZh.Title"],
+            "content_path": ["ArticleSubContentZh.Abstract"],
+            "date_path": "ArticleMeta.PublishDate",
+            "url_template": "https://example.com/zh/blog/{ArticleSubContentZh.TitleKey}",
+        },
+    )
+    res = ADAPTERS["json_api"].fetch(src, SourceState(source_id="seed"), make_ctx(handler))
+    assert len(res.items) == 1
+    it = res.items[0]
+    assert it.title == "Seed 新模型"
+    assert it.content_text == "摘要内容"
+    assert it.url == "https://example.com/zh/blog/seed-new"
+    assert it.published_at is not None and it.published_at.year == 2026
+
+
+def test_json_api_adapter_post_and_dates(tmp_path=None):
+    payload = {"data": {"list": [{"id": 7, "ttl": "CAD Agent", "cont": "<p>Hello <b>world</b></p>", "rgstYmd": "20261216"}]}}
+    seen = {}
+
+    def handler(request):
+        seen["method"] = request.method
+        seen["body"] = request.content
+        seen["today"] = request.url.params.get("schExpsYmd")
+        return httpx.Response(200, json=payload)
+
+    src = SourceConfig(
+        id="lg",
+        name="LG",
+        type="json_api",
+        url="https://example.com/api/list",
+        options={
+            "params": {"pg": 1, "schExpsYmd": "{today_seoul}"},
+            "items_path": "data.list",
+            "title_path": "ttl",
+            "content_path": "cont",
+            "date_path": "rgstYmd",
+            "url_template": "https://example.com/view?seq={id}",
+        },
+    )
+    res = ADAPTERS["json_api"].fetch(src, SourceState(source_id="lg"), make_ctx(handler))
+    assert seen["method"] == "GET"
+    assert len(seen["today"]) == 8 and seen["today"].startswith("20")
+    assert res.items[0].content_text == "Hello world"
+    assert (res.items[0].published_at.year, res.items[0].published_at.month, res.items[0].published_at.day) == (2026, 12, 16)
+
+    posted = {"data": {"list": [{"title": "Hy", "content": "abc", "displayPublishTime": 1794758400, "customUrl": "hy"}]}}
+
+    def post_handler(request):
+        seen["post_method"] = request.method
+        return httpx.Response(200, json=posted)
+
+    src2 = SourceConfig(
+        id="hy",
+        name="Hy",
+        type="json_api",
+        url="https://example.com/api/blog",
+        options={
+            "method": "POST",
+            "body": {},
+            "items_path": "data.list",
+            "title_path": "title",
+            "content_path": "content",
+            "date_path": "displayPublishTime",
+            "url_template": "https://example.com/research/{customUrl}",
+        },
+    )
+    res2 = ADAPTERS["json_api"].fetch(src2, SourceState(source_id="hy"), make_ctx(post_handler))
+    assert seen["post_method"] == "POST"
+    assert res2.items[0].url == "https://example.com/research/hy"
+    assert res2.items[0].published_at is not None
+
+
+def test_stepfun_parse_and_adapter():
+    js = (
+        'const c5=[{slug:"step-5",date:"2026-12-01",dateLabel:"2026年12月1日",title:"Step 5 发布",'
+        'blocks:[{t:"p",md:"第一段 **内容**"},{t:"ul",items:["要点 A","要点 B"]}],'
+        'excerpt:"这是摘要"},{slug:"step-4",date:"2026-11-01",dateLabel:"x",title:"旧版",'
+        'blocks:[{t:"p",md:"旧内容"}],excerpt:"旧摘要"}];'
+    )
+    from pipeline.adapters.stepfun import parse_stepfun_news
+
+    parsed = parse_stepfun_news(js)
+    assert len(parsed) == 2
+    assert parsed[0]["title"] == "Step 5 发布"
+    assert "第一段" in parsed[0]["content"] and "要点 B" in parsed[0]["content"]
+
+    html = '<html><body><script type="module" src="/assets/index-abc123.js"></script></body></html>'
+
+    def handler(request):
+        if request.url.path.endswith("index-abc123.js"):
+            return httpx.Response(200, text=js)
+        return httpx.Response(200, text=html)
+
+    src = SourceConfig(id="stepfun", name="StepFun", type="stepfun", url="https://example.com/news")
+    res = ADAPTERS["stepfun"].fetch(src, SourceState(source_id="stepfun"), make_ctx(handler))
+    assert len(res.items) == 2
+    assert res.items[0].url == "https://example.com/news/step-5"
+    assert res.items[0].published_at is not None and res.items[0].published_at.month == 12

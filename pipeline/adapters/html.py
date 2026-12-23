@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import urljoin, urlsplit
 
@@ -9,6 +10,31 @@ from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, requ
 from pipeline.clean import canonicalize_url, sha1
 from pipeline.config import HtmlParserConfig, SourceConfig
 from pipeline.models import FetchResult, RawItem, SourceState, utcnow
+
+
+def _jsonld_date(tree: LexborHTMLParser):
+    """从 JSON-LD（application/ld+json）中提取 datePublished 等发布时间。"""
+    for node in tree.css('script[type="application/ld+json"]'):
+        text = (node.text() or "").strip()
+        if not text:
+            continue
+        try:
+            data = json.loads(text)
+        except (ValueError, TypeError):
+            continue
+        stack = [data]
+        while stack:
+            obj = stack.pop(0)
+            if isinstance(obj, dict):
+                for key in ("datePublished", "dateCreated", "uploadDate"):
+                    if obj.get(key):
+                        dt = parse_datetime(obj[key])
+                        if dt:
+                            return dt
+                stack.extend(obj.values())
+            elif isinstance(obj, list):
+                stack.extend(obj)
+    return None
 
 
 class HtmlAdapter(BaseAdapter):
@@ -147,12 +173,26 @@ class HtmlAdapter(BaseAdapter):
             if not title:
                 continue
 
-            content_node = node.css_first(parser.item_content_selector) if parser.item_content_selector else None
-            content = (
-                content_node.text(separator="\n", strip=True)
-                if content_node is not None
-                else node.text(separator="\n", strip=True)
-            )
+            if parser.item_section_mode:
+                # 标题分节模式：标题 + 后续兄弟节点直至下一个同级标题
+                if parser.item_title_selector:
+                    tn = node.css_first(parser.item_title_selector)
+                    if tn:
+                        title = tn.text(strip=True)
+                title = re.sub(r"^20\d{2}[-/.]\d{1,2}[-/.]\d{1,2}\s+", "", title).strip() or title
+                parts: list[str] = []
+                sib = node.next
+                while sib is not None and sib.tag != node.tag:
+                    parts.append(sib.text(separator="\n", strip=True))
+                    sib = sib.next
+                content = "\n".join(p for p in parts if p)
+            else:
+                content_node = node.css_first(parser.item_content_selector) if parser.item_content_selector else None
+                content = (
+                    content_node.text(separator="\n", strip=True)
+                    if content_node is not None
+                    else node.text(separator="\n", strip=True)
+                )
 
             # 日期：节点属性（datetime/data-date/id，如 2026-08-26）或节点文本中的 ISO 日期
             published_at = None
@@ -254,6 +294,7 @@ class HtmlAdapter(BaseAdapter):
         is_backfill: bool,
     ) -> RawItem | None:
         tree = LexborHTMLParser(html)
+        jsonld_dt = _jsonld_date(tree)
         # 去掉脚本/样式等非正文节点（部分站点把内联 CSS 嵌在 article 里，会污染正文与摘要）
         for tag in tree.css("script, style, noscript, svg, template"):
             tag.decompose()
@@ -299,6 +340,8 @@ class HtmlAdapter(BaseAdapter):
                 'meta[name="date"]',
                 'meta[name="pubdate"]',
                 'meta[property="og:published_time"]',
+                'meta[itemprop="datePublished"]',
+                'meta[itemprop="dateModified"]',
             ):
                 node = tree.css_first(sel)
                 if node and node.attributes.get("content"):
@@ -309,6 +352,8 @@ class HtmlAdapter(BaseAdapter):
             node = tree.css_first("time[datetime]")
             if node:
                 published_at = parse_datetime(node.attributes.get("datetime"))
+        if published_at is None:
+            published_at = jsonld_dt
 
         content_text = ""
         if parser.content_selector:

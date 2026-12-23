@@ -76,17 +76,25 @@ def parse_datetime(value: Any) -> datetime | None:
             return datetime(int(m.group(1)), int(m.group(2)), int(m.group(3)), tzinfo=timezone.utc)
         except ValueError:
             return None
-    # 英文日期（部分博客页面正文，如 "November 16, 2026" / "Dec 7, 2026"）
+    # 英文日期（部分博客页面正文，如 "November 16, 2026" / "Dec 7, 2026" / "8 December 2026"）
+    months = {
+        "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
+        "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
+    }
     m = re.match(r"^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})", text)
     if m:
-        months = {
-            "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
-            "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
-        }
         month = months.get(m.group(1)[:3].lower())
         if month:
             try:
                 return datetime(int(m.group(3)), month, int(m.group(2)), tzinfo=timezone.utc)
+            except ValueError:
+                return None
+    m = re.match(r"^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})", text)
+    if m:
+        month = months.get(m.group(2)[:3].lower())
+        if month:
+            try:
+                return datetime(int(m.group(3)), month, int(m.group(1)), tzinfo=timezone.utc)
             except ValueError:
                 return None
     return None
@@ -124,6 +132,8 @@ def request_with_retry(
     timeout: float | None = None,
     retries: int = 2,
     allow_browser: bool = False,
+    method: str = "GET",
+    json_body: dict[str, Any] | None = None,
 ) -> httpx.Response:
     """GET + 反爬回退 + 指数退避重试。
 
@@ -136,8 +146,8 @@ def request_with_retry(
     timeout = timeout or float(ctx.config.http.timeout_sec)
     http_cfg = ctx.config.http
     use_random = bool(getattr(http_cfg, "random_headers", True))
-    allow_curl = bool(getattr(http_cfg, "curl_fallback", True))
-    allow_browser = bool(allow_browser) and bool(getattr(http_cfg, "browser_fallback", True))
+    allow_curl = bool(getattr(http_cfg, "curl_fallback", True)) and method.upper() == "GET"
+    allow_browser = bool(allow_browser) and bool(getattr(http_cfg, "browser_fallback", True)) and method.upper() == "GET"
     browser_timeout = float(getattr(http_cfg, "browser_timeout_sec", 30) or 30)
     # 测试使用 MockTransport 时不触发外部 curl/浏览器回退
     is_mock = isinstance(getattr(ctx.client, "_transport", None), httpx.MockTransport)
@@ -154,7 +164,12 @@ def request_with_retry(
 
     for attempt in range(retries + 1):
         try:
-            resp = ctx.client.get(url, params=params, headers=merged_headers, timeout=timeout)
+            if method.upper() == "GET":
+                resp = ctx.client.get(url, params=params, headers=merged_headers, timeout=timeout)
+            else:
+                resp = ctx.client.request(
+                    method.upper(), url, params=params, headers=merged_headers, timeout=timeout, json=json_body
+                )
         except httpx.HTTPError as exc:
             last_exc = exc
             if attempt < retries:

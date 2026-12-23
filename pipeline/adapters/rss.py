@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
+from urllib.parse import urljoin
 
 import feedparser
 
@@ -86,6 +87,8 @@ class RssAdapter(BaseAdapter):
             title = (entry.get("title") or "").strip()
             if not link or not title:
                 continue
+            if source.url and not link.startswith(("http://", "https://")):
+                link = urljoin(source.url, link)
             published = parse_datetime(
                 entry.get("published")
                 or entry.get("updated")

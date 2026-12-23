@@ -64,6 +64,8 @@ class HtmlParserConfig(BaseModel):
     item_title_selector: str | None = None
     item_content_selector: str | None = None
     item_link_selector: str | None = None
+    # 标题分节模式：item_selector 匹配章节标题（如 h2），正文取到下一个同级标题之前
+    item_section_mode: bool = False
 
 
 class SourceConfig(BaseModel):
@@ -157,8 +159,10 @@ def validate_source_dict(raw: dict[str, Any], known_types: set[str] | None = Non
             val = raw[key]
             if not isinstance(val, int) or isinstance(val, bool) or not (lo <= val <= hi):
                 err(f"{key} 必须是 {lo}-{hi} 的整数")
-    if stype in ("rss", "html") and not raw.get("url"):
+    if stype in ("rss", "html", "json_api") and not raw.get("url"):
         err(f"type={stype} 必须提供 url")
+    if stype == "json_api" and not (raw.get("options") or {}).get("items_path"):
+        err("type=json_api 必须提供 options.items_path")
     if stype == "x_account" and not raw.get("handle"):
         err("type=x_account 必须提供 handle")
     if stype == "huggingface" and not (raw.get("options") or {}).get("endpoint"):

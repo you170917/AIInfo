@@ -82,6 +82,20 @@ def test_project_sources_yaml_is_valid():
         "codex_releases",
         "opencode_changelog",
         "pi_changelog",
+        "cohere_blog",
+        "seed_blog",
+        "bfl_blog",
+        "sakana_ai_blog",
+        "stepfun_news",
+        "ai21_blog",
+        "lgresearch_blog",
+        "thinkingmachines_blog",
+        "thinkingmachines_news",
+        "cognition_blog",
+        "kyutai_blog",
+        "tencent_hunyuan",
+        "typesafe_blog",
+        "xiaomi_mimo",
     ):
         assert expected in ids
 

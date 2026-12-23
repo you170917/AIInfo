@@ -174,7 +174,7 @@ def _fetch_generic(item: RawItem, ctx: RunContext, timeout: float, max_chars: in
     if parts.path.lower().endswith((".pdf", ".zip", ".mp4", ".png", ".jpg", ".jpeg", ".webp")):
         return ""
     headers = {"Accept": "text/html,application/xhtml+xml"}
-    resp = request_with_retry(ctx, url, headers=headers, timeout=timeout, retries=1)
+    resp = request_with_retry(ctx, url, headers=headers, timeout=timeout, retries=1, allow_browser=True)
     if resp.status_code >= 400:
         return ""
     ctype = (resp.headers.get("content-type") or "").lower()

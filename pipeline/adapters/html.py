@@ -34,7 +34,7 @@ class HtmlAdapter(BaseAdapter):
         base_url = parser.base_url or source.url
 
         try:
-            resp = request_with_retry(ctx, source.url, timeout=source.timeout_sec)
+            resp = request_with_retry(ctx, source.url, timeout=source.timeout_sec, allow_browser=True)
         except Exception as exc:
             return FetchResult(state=state, errors=[f"列表页请求失败: {type(exc).__name__}: {exc}"])
         if resp.status_code >= 400:
@@ -74,7 +74,7 @@ class HtmlAdapter(BaseAdapter):
         consecutive_failures = 0
         for url in candidates[:limit]:
             try:
-                detail = request_with_retry(ctx, url, timeout=source.timeout_sec)
+                detail = request_with_retry(ctx, url, headers={"Referer": source.url or base_url}, timeout=source.timeout_sec, allow_browser=True)
             except Exception as exc:
                 errors.append(f"详情页失败 {url}: {type(exc).__name__}")
                 consecutive_failures += 1

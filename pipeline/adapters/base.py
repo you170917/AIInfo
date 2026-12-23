@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import random
 import re
 import time
 from abc import ABC, abstractmethod
@@ -10,6 +11,7 @@ from typing import Any
 
 import httpx
 
+from pipeline import fetcher
 from pipeline.config import PipelineConfig, SourceConfig, XProviderConfig
 from pipeline.models import FetchResult, SourceState
 
@@ -21,6 +23,7 @@ class RunContext:
     now: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     env: dict[str, str] = field(default_factory=dict)
     x_provider_config: XProviderConfig = field(default_factory=XProviderConfig)
+    fetch_stats: dict[str, int] = field(default_factory=dict)
 
 
 class BaseAdapter(ABC):
@@ -120,26 +123,93 @@ def request_with_retry(
     headers: dict[str, str] | None = None,
     timeout: float | None = None,
     retries: int = 2,
+    allow_browser: bool = False,
 ) -> httpx.Response:
-    """GET + 指数退避重试（网络错误 / 429 / 5xx）。"""
+    """GET + 反爬回退 + 指数退避重试。
+
+    - 随机浏览器请求头（可配置关闭）；
+    - 遇到 403/429/503/Cloudflare 验证页时：curl_cffi TLS 指纹回退 → （HTML 请求）无头浏览器渲染回退；
+    - 网络错误 / 429 / 5xx 指数退避 + 抖动重试。
+    """
     last_exc: Exception | None = None
+    last_resp: httpx.Response | None = None
     timeout = timeout or float(ctx.config.http.timeout_sec)
+    http_cfg = ctx.config.http
+    use_random = bool(getattr(http_cfg, "random_headers", True))
+    allow_curl = bool(getattr(http_cfg, "curl_fallback", True))
+    allow_browser = bool(allow_browser) and bool(getattr(http_cfg, "browser_fallback", True))
+    browser_timeout = float(getattr(http_cfg, "browser_timeout_sec", 30) or 30)
+    # 测试使用 MockTransport 时不触发外部 curl/浏览器回退
+    is_mock = isinstance(getattr(ctx.client, "_transport", None), httpx.MockTransport)
+    if is_mock:
+        allow_curl = False
+        allow_browser = False
+
+    merged_headers = fetcher.build_headers(headers, enabled=use_random)
+    has_auth = fetcher._has_auth(merged_headers)
+    if use_random:
+        fetcher.bump(ctx.fetch_stats, "random_headers")
+    curl_tried = False
+    browser_tried = False
+
     for attempt in range(retries + 1):
         try:
-            resp = ctx.client.get(url, params=params, headers=headers, timeout=timeout)
-            if resp.status_code == 429 or resp.status_code >= 500:
-                if attempt < retries:
-                    retry_after = resp.headers.get("Retry-After")
-                    delay = float(retry_after) if retry_after and retry_after.isdigit() else 2 * (2**attempt)
-                    time.sleep(min(delay, 10))
-                    continue
-            return resp
+            resp = ctx.client.get(url, params=params, headers=merged_headers, timeout=timeout)
         except httpx.HTTPError as exc:
             last_exc = exc
             if attempt < retries:
-                time.sleep(2 * (2**attempt))
+                time.sleep(1.5 * (2**attempt) + random.uniform(0, 0.5))
                 continue
             raise
+
+        last_resp = resp
+        blocked = fetcher.is_blocked_response(resp)
+        if blocked and not has_auth:
+            # 1) curl_cffi 浏览器 TLS 指纹回退
+            if allow_curl and not curl_tried:
+                curl_tried = True
+                alt = fetcher.curl_get(
+                    url,
+                    params=params,
+                    headers=fetcher.build_headers(headers, enabled=True),
+                    timeout=timeout,
+                )
+                if alt is not None:
+                    fetcher.bump(ctx.fetch_stats, "curl_cffi")
+                    if not fetcher.is_blocked_response(alt):
+                        return alt
+                    last_resp = alt
+            # 2) 无头浏览器渲染回退（仅 HTML 类请求）
+            if allow_browser and not browser_tried:
+                browser_tried = True
+                alt = fetcher.browser_get(
+                    url,
+                    headers=fetcher.build_headers(headers, enabled=True),
+                    timeout=timeout,
+                    browser_timeout=browser_timeout,
+                )
+                if alt is not None:
+                    fetcher.bump(ctx.fetch_stats, "browser")
+                    if not fetcher.is_blocked_response(alt):
+                        return alt
+                    last_resp = alt
+
+        retryable = resp.status_code == 429 or resp.status_code >= 500 or (blocked and not has_auth)
+        if retryable and attempt < retries:
+            retry_after = resp.headers.get("Retry-After")
+            try:
+                base_delay = float(retry_after) if retry_after and retry_after.isdigit() else 2 * (2**attempt)
+            except ValueError:
+                base_delay = 2 * (2**attempt)
+            time.sleep(min(base_delay, 10) + random.uniform(0, 0.5))
+            if use_random:
+                # 下次重试换一套浏览器画像
+                merged_headers = fetcher.build_headers(headers, enabled=True)
+            continue
+        return last_resp if last_resp is not None else resp
+
+    if last_resp is not None:
+        return last_resp
     if last_exc:
         raise last_exc
     raise RuntimeError("unreachable")

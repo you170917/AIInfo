@@ -333,6 +333,11 @@ class HttpConfig(BaseModel):
     user_agent: str = "Mozilla/5.0 (compatible; AIDailyBot/1.0)"
     timeout_sec: int = 20
     max_workers: int = 6
+    # 反爬策略：随机浏览器请求头 / curl_cffi TLS 指纹回退 / Playwright 无头浏览器回退
+    random_headers: bool = True
+    curl_fallback: bool = True
+    browser_fallback: bool = True
+    browser_timeout_sec: int = 30
 
 
 class AiFilterConfig(BaseModel):

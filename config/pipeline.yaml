@@ -169,3 +169,9 @@ http:
   user_agent: "Mozilla/5.0 (compatible; AIDailyBot/1.0)"
   timeout_sec: 20
   max_workers: 6
+  # 反爬：随机浏览器请求头；被 403/429/503/Cloudflare 验证页拦截时先 curl_cffi 指纹回退，
+  # HTML 类请求再允许 Playwright 无头浏览器渲染回退（需安装 playwright + chromium）
+  random_headers: true
+  curl_fallback: true
+  browser_fallback: true
+  browser_timeout_sec: 30

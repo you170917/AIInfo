@@ -65,7 +65,7 @@ class GithubTrendingAdapter(BaseAdapter):
         matcher,
         first_run: bool,
     ) -> list[RawItem]:
-        resp = request_with_retry(ctx, source.url or "https://github.com/trending?since=daily", timeout=source.timeout_sec)
+        resp = request_with_retry(ctx, source.url or "https://github.com/trending?since=daily", timeout=source.timeout_sec, allow_browser=True)
         if resp.status_code >= 400:
             raise RuntimeError(f"HTTP {resp.status_code}")
         tree = LexborHTMLParser(resp.text)

@@ -366,6 +366,7 @@ def run_pipeline(
     if verbose:
         print(f"[S1] 并发采集 {len(active)} 个信源 ...", file=sys.stderr)
 
+    fetch_stats: dict[str, int] = {}
     with httpx.Client(
         headers={"User-Agent": cfg.http.user_agent},
         follow_redirects=True,
@@ -376,6 +377,7 @@ def run_pipeline(
             config=cfg,
             now=now,
             x_provider_config=sources_file.x_provider or XProviderConfig(),
+            fetch_stats=fetch_stats,
         )
         x_cfg = ctx.x_provider_config
         use_x_batch = False
@@ -489,6 +491,7 @@ def run_pipeline(
                 config=cfg,
                 now=now,
                 x_provider_config=sources_file.x_provider or XProviderConfig(),
+                fetch_stats=fetch_stats,
             )
             enriched_count = enrich_clusters(clusters, ectx, cfg)
         if verbose:
@@ -546,6 +549,7 @@ def run_pipeline(
         "llm_dedup_pairs": pairs_asked,
         "llm_dedup_merged": merged_count,
         "cross_run_dropped": cross_dropped,
+        "fetch_fallbacks": dict(fetch_stats),
         "fallback_count": sum(1 for ev in final_events if ev.summary and ev.summary.status == "fallback"),
         "flag_counts": _flag_counts(final_events),
         "active_sources": [rt.config.id for rt in active],
@@ -713,6 +717,9 @@ def render_outcome(outcome: RunOutcome, model: str) -> None:
     flags = st.get("flag_counts") or {}
     if flags:
         print("质量标记: " + ", ".join(f"{k}={v}" for k, v in flags.items()), file=out)
+    fallbacks = {k: v for k, v in (st.get("fetch_fallbacks") or {}).items() if k in ("curl_cffi", "browser") and v}
+    if fallbacks:
+        print("反爬回退: " + ", ".join(f"{k}={v}" for k, v in fallbacks.items()), file=out)
 
     seen_errs: set[str] = set()
     errors: list[tuple[str, str]] = []

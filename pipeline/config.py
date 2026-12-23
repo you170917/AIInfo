@@ -59,6 +59,11 @@ class HtmlParserConfig(BaseModel):
     date_selector: str | None = None
     content_selector: str | None = None
     max_detail_fetches: int = 10
+    # 单页多条目模式（如更新日志/列表页自带标题、日期、链接）：设置 item_selector 即可直接从列表节点抽取，不再抓详情页
+    item_selector: str | None = None
+    item_title_selector: str | None = None
+    item_content_selector: str | None = None
+    item_link_selector: str | None = None
 
 
 class SourceConfig(BaseModel):

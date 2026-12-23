@@ -124,11 +124,15 @@ sources:
     url: "https://docs.z.ai/release-notes/new-released"
     vendor: "Z.ai"
     tier: 0
-    # 单页更新日志，M0 暂未适配分条解析；可通过官方 X 源 x_zai 覆盖，待补解析器后启用
-    enabled: false
+    # 更新日志为单页多条目：每个 div.update 是一条发布记录（节点 id 即日期，标题/正文在 data-component-part 中）
+    enabled: true
     max_items_per_run: 5
-    options:
-      mode: page
+    parser:
+      base_url: "https://docs.z.ai"
+      item_selector: "div.update"
+      item_title_selector: '[data-component-part="update-description"]'
+      item_content_selector: '[data-component-part="update-content"]'
+      max_detail_fetches: 5
 
   - id: qwen_blog
     name: "Qwen Blog"
@@ -167,6 +171,38 @@ sources:
       list_selector: "a[href*='/news/']"
       link_regex: "^/news/[^/?#]+/?$"
       content_selector: "article"
+      max_detail_fetches: 5
+
+  - id: kimi_blog
+    name: "Kimi Research Blog"
+    type: html
+    url: "https://www.kimi.com/blog/"
+    vendor: "Kimi"
+    tier: 1
+    tag_hint: "模型发布"
+    max_items_per_run: 5
+    # 列表卡片（div.menu-card）自带标题、日期与详情链接；正文短时由 S2.5 抓详情页补全
+    parser:
+      base_url: "https://www.kimi.com"
+      item_selector: "div.menu-card"
+      item_title_selector: "h2"
+      item_link_selector: "a[href]"
+      max_detail_fetches: 5
+
+  - id: kimi_news
+    name: "Kimi 资讯"
+    type: html
+    url: "https://www.kimi.com/news/"
+    vendor: "Kimi"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 5
+    # 新闻卡片自带标题、摘要、日期与详情链接
+    parser:
+      base_url: "https://www.kimi.com"
+      item_selector: "div.menu-card"
+      item_title_selector: "h2"
+      item_link_selector: "a[href]"
       max_detail_fetches: 5
 
   # ---------------- AI 工具 / 产品更新（T1 / T2） ----------------

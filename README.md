@@ -29,7 +29,7 @@ python -m pipeline sources validate      # 校验 sources/tags/pipeline 配置
 python -m pipeline run                   # 本地无 Worker 配置时自动 dry-run
 python -m pipeline run --only hf_papers --dry-run --limit 5
 python -m pipeline run --ignore-interval # 忽略 fetch_interval_min 强制抓所有启用源
-python -m pytest -q                      # 87 个离线单测
+python -m pytest -q                      # 89 个离线单测
 ```
 
 `.env` 常用变量（参考 `.env.example`）：`DEEPSEEK_API_KEY`、`BASE_URL_OPENAI`、`MODEL`、`SOCIALDATA_API_KEY`、`WORKER_BASE_URL`、`INTERNAL_TOKEN`。本地访问 HuggingFace 慢时可设 `HF_ENDPOINT=https://hf-mirror.com`。
@@ -104,9 +104,9 @@ python -m pipeline sources remove  x_karpathy
 
 ### 新增信源（2026-12-22 / 12-23）
 
-共 51 个信源（启用 48）：非 X 网站/API 源 33 个（含 1 个停用 `zai_docs`）+ X 源 18 个（17 启用，`@elonmusk` 停用）。除原有厂商官方博客与 X 外，新增：
+共 53 个信源（启用 51）：非 X 网站/API 源 35 个（含 1 个停用 `import_ai`）+ X 源 18 个（17 启用，`@elonmusk` 停用）。除原有厂商官方博客与 X 外，新增：
 - **AI 工具/产品更新**：Cursor Changelog、Ollama Blog、GitHub Copilot Changelog、GitHub Blog AI & ML、Hugging Face Blog、Product Hunt · AI、Claude Code Releases（过滤纯 bugfix 版本）、Vercel Changelog；
-- **厂商官方**：Meta AI Blog（HTML，官方 RSS 非良构）、Mistral AI News（HTML）；
+- **厂商官方**：Meta AI Blog（HTML，官方 RSS 非良构）、Mistral AI News（HTML）、Kimi Research Blog（`www.kimi.com/blog/`）、Kimi 资讯（`www.kimi.com/news/`）、Z.ai Release Notes（HTML 单页多条目解析）；
 - **高质量 AI 媒体/独立博客**：Simon Willison、Latent Space、One Useful Thing、Interconnects、Ahead of AI（Sebastian Raschka）、TechCrunch AI、The Verge AI、MIT Technology Review AI、Import AI（Substack 对 Actions IP 返回 Cloudflare 403，暂 `enabled: false`）；
 - **热门 AI 工具 X 账号**：Perplexity、Kimi、ElevenLabs、Runway、Suno。
 
@@ -140,7 +140,7 @@ pipeline/
 workers/           Cloudflare Worker（src/index.js）+ D1 schema + wrangler.toml
 web/               Cloudflare Pages 前端（index.html / styles.css / app.js / config.js / _redirects）
 .github/workflows/ pipeline.yml（每小时管线）+ ci.yml（测试）
-tests/             87 个离线单测
+tests/             89 个离线单测
 output/            本地产物（已忽略）
 ```
 

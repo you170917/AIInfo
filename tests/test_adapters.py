@@ -286,6 +286,72 @@ def test_rss_adapter_filter_min_content_and_title_regex():
     assert [it.title for it in result.items] == ["v2.0.0"]
 
 
+def test_html_adapter_item_mode_with_inline_entries():
+    page = """<html><body>
+      <div class="update" id="2026-08-26">
+        <div data-component-part="update-description">GLM-5.3-Flash</div>
+        <div data-component-part="update-content">Native visual capabilities and efficient hybrid architecture.</div>
+      </div>
+      <div class="update" id="2026-08-18">
+        <div data-component-part="update-description">GLM-5.3</div>
+        <div data-component-part="update-content">Stronger coding capabilities and benchmark results.</div>
+      </div>
+    </body></html>"""
+
+    src = SourceConfig(
+        id="zai_docs",
+        name="Z.ai Release Notes",
+        type="html",
+        url="https://docs.z.ai/release-notes/new-released",
+        max_items_per_run=5,
+        parser=HtmlParserConfig(
+            base_url="https://docs.z.ai",
+            item_selector="div.update",
+            item_title_selector='[data-component-part="update-description"]',
+            item_content_selector='[data-component-part="update-content"]',
+            max_detail_fetches=5,
+        ),
+    )
+    ctx = make_ctx(lambda r: httpx.Response(200, text=page))
+    first = HtmlAdapter().fetch(src, SourceState(source_id="zai_docs"), ctx)
+    assert first.errors == []
+    assert [it.title for it in first.items] == ["GLM-5.3-Flash", "GLM-5.3"]
+    assert first.items[0].published_at.date().isoformat() == "2026-08-26"
+    assert "Native visual" in first.items[0].content_text
+    assert first.items[0].url != first.items[1].url
+    assert "update=2026-08-26-glm-5-3-flash" in first.items[0].url
+    second = HtmlAdapter().fetch(src, first.state, ctx)
+    assert second.items == []
+
+
+def test_html_adapter_item_mode_with_links_and_date_text():
+    page = """<html><body>
+      <div class="menu-card"><a href="/en/blog/kimi-k3-2-flash"></a><h2>Kimi K3.2 Flash</h2><p>2026-12-22</p></div>
+      <div class="menu-card"><a href="/en/blog/kimi-k3-2-flash"></a><h2>Kimi K3.2 Flash (dup)</h2><p>2026-12-22</p></div>
+      <div class="menu-card"><a href="/en/blog/kimi-k3-1-pro"></a><h2>Kimi K3.1 Pro</h2><p>2026-10-24</p></div>
+    </body></html>"""
+
+    src = SourceConfig(
+        id="kimi_blog",
+        name="Kimi Research Blog",
+        type="html",
+        url="https://www.kimi.com/blog/",
+        max_items_per_run=5,
+        parser=HtmlParserConfig(
+            base_url="https://www.kimi.com",
+            item_selector="div.menu-card",
+            item_title_selector="h2",
+            item_link_selector="a[href]",
+            max_detail_fetches=5,
+        ),
+    )
+    result = HtmlAdapter().fetch(src, SourceState(source_id="kimi_blog"), make_ctx(lambda r: httpx.Response(200, text=page)))
+    assert result.errors == []
+    assert [it.title for it in result.items] == ["Kimi K3.2 Flash", "Kimi K3.1 Pro"]
+    assert result.items[0].url == "https://www.kimi.com/en/blog/kimi-k3-2-flash"
+    assert result.items[0].published_at.date().isoformat() == "2026-12-22"
+
+
 def test_hn_front_page_filters():
     def handler(request):
         assert request.url.path.endswith("/search")

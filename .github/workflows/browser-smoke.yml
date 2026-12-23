@@ -44,4 +44,13 @@ jobs:
               assert resp.status_code == 200, f"unexpected status {resp.status_code}"
               assert "Example Domain" in resp.text, "page content not rendered"
               print("browser_get OK")
+          try:
+              from selectolax.lexbor import LexborHTMLParser
+              html = curl_resp.text if curl_resp is not None and curl_resp.status_code == 200 else resp.text
+              tree = LexborHTMLParser(html)
+              for sel in ["article", "main", "h1", "h2", "h3", "time", "li[id]", "a[href*='/changelog']"]:
+                  ns = tree.css(sel)
+                  print("DOM", sel, len(ns), [n.text(" ", strip=True)[:70] for n in ns[:4]])
+          except Exception as exc:
+              print("DOM inspect skipped:", type(exc).__name__, exc)
           PY

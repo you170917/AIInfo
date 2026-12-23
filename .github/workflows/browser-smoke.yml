@@ -51,6 +51,12 @@ jobs:
               for sel in ["article", "main", "h1", "h2", "h3", "time", "li[id]", "a[href*='/changelog']"]:
                   ns = tree.css(sel)
                   print("DOM", sel, len(ns), [n.text(separator=' ', strip=True)[:70] for n in ns[:4]])
+              for li in tree.css("li[id]")[:2]:
+                  print("LI", li.attributes.get("id"), (li.attributes.get("class") or "")[:60])
+                  for ch in li.css("*"):
+                      print("  CH", ch.tag, (ch.attributes.get("class") or "")[:40], "|", ch.text(separator=" ", strip=True)[:80])
+                      if len(ch.css("*")) > 6:
+                          break
           except Exception as exc:
               print("DOM inspect skipped:", type(exc).__name__, exc)
           PY

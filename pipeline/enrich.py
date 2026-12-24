@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 from selectolax.lexbor import LexborHTMLParser
 
 from pipeline.adapters.base import RunContext, request_with_retry
-from pipeline.clean import detect_language, truncate_content
+from pipeline.clean import detect_language, strip_embedded_html, truncate_content
 from pipeline.config import PipelineConfig
 from pipeline.models import RawItem
 
@@ -181,7 +181,7 @@ def _set_attempted(item: RawItem, fetched: bool = False, source_kind: str = "") 
 
 
 def _accept(item: RawItem, text: str, kind: str, max_chars: int) -> RawItem:
-    text = truncate_content(_normalize_markdown(text), max_chars)
+    text = truncate_content(_normalize_markdown(strip_embedded_html(text)), max_chars)
     if len(text) < 120:
         return _set_attempted(item, fetched=False)
     extra = dict(item.extra or {})

@@ -127,6 +127,31 @@ def test_fallback_summary_uses_fallback_tag():
     assert len(fb.detail_zh) >= 200
 
 
+def test_fallback_summary_strips_html():
+    item = RawItem(
+        source_id="s",
+        source_type="github_trending",
+        external_id="pingdotgg/t3code",
+        url="https://github.com/pingdotgg/t3code",
+        title="pingdotgg/t3code",
+        content_text=(
+            'Repository: pingdotgg/t3code README: <p align="center">'
+            '<a href="https://t3.codes"><img src="./logo.png" alt="logo" /></a></p>'
+            '<h1 align="center">T3 Code</h1>'
+            '<p align="center">The open-source control plane for coding agents. '
+            '<a href="https://t3.codes/download"><strong>Download</strong></a></p>'
+            + " Additional details about the project. " * 8
+        ),
+        published_at=datetime(2026, 12, 15, tzinfo=timezone.utc),
+    )
+    ev = Event(primary=item, source_name="Test", tier=0)
+    fb = fallback_summary(ev, TAGS)
+    assert "<p" not in fb.detail_zh
+    assert "<img" not in fb.detail_zh
+    assert "T3 Code" in fb.detail_zh
+    assert "Download" in fb.detail_zh
+
+
 def test_prompts_include_enabled_tags_and_content():
     system = build_system_prompt(TAGS)
     assert "模型发布" in system

@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import re
 from datetime import timedelta, timezone
+from html import unescape as html_unescape
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from selectolax.lexbor import LexborHTMLParser
@@ -94,6 +95,40 @@ def html_to_text(html: str | None) -> str:
     text = WS_RE.sub(" ", text)
     text = "\n".join(line.strip() for line in text.split("\n") if line.strip())
     return NL_RE.sub("\n\n", text).strip()
+
+
+_HTML_BLOCK_RE = re.compile(r"<(script|style|svg)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
+_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+_HTML_TAG_NAMES = (
+    "a|abbr|article|aside|b|blockquote|body|button|caption|center|code|col|colgroup|dd|del|details|"
+    "div|dl|dt|em|figcaption|figure|font|footer|form|h[1-6]|head|header|hr|html|i|iframe|img|input|"
+    "ins|kbd|label|legend|li|link|main|mark|meta|nav|ol|p|picture|pre|q|s|section|small|source|span|"
+    "strong|sub|summary|sup|table|tbody|td|tfoot|th|thead|title|tr|u|ul|video|wbr"
+)
+_HTML_BREAK_RE = re.compile(
+    r"<br\s*/?>|</(?:p|div|h[1-6]|li|tr|blockquote|section|article|header|footer|details|summary)\s*>",
+    re.IGNORECASE,
+)
+_HTML_TAG_RE = re.compile(
+    rf"</?(?:{_HTML_TAG_NAMES})(?=\s|/?>)(?:\s[^<>]*?)?/?>",
+    re.IGNORECASE,
+)
+
+
+def strip_embedded_html(text: str | None) -> str:
+    """去除 Markdown/正文中内嵌的 HTML 标签，同时保留代码里的泛型等尖括号文本。
+
+    仅匹配常见 HTML 标签名，避免把 `Map<string, number>`、`vector<int>` 之类的代码误删。
+    """
+    if not text:
+        return ""
+    out = _HTML_BLOCK_RE.sub("", text)
+    out = _HTML_COMMENT_RE.sub("", out)
+    out = _HTML_BREAK_RE.sub("\n", out)
+    out = _HTML_TAG_RE.sub("", out)
+    out = html_unescape(out)
+    lines = [WS_RE.sub(" ", line).strip() for line in out.replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    return NL_RE.sub("\n\n", "\n".join(lines)).strip()
 
 
 def truncate_content(text: str, limit: int = 2000) -> str:

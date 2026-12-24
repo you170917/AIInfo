@@ -100,6 +100,58 @@ def test_enrich_github_readme():
     assert "An open-source toolkit for building LLM agents" in out.content_text
 
 
+def test_enrich_github_readme_strips_embedded_html():
+    readme = (
+        '<p align="center">\n  <a href="https://t3.codes">'
+        '<img src="./logo.png" width="80" alt="T3 Code logo" /></a>\n</p>\n'
+        '<h1 align="center">T3 Code</h1>\n'
+        '<p align="center">The open-source control plane for coding agents. '
+        '<a href="https://t3.codes/download"><strong>Download</strong></a></p>\n'
+        "Use `Map<string, number>` and `vector<int>` in code."
+    )
+
+    def handler(request):
+        return httpx.Response(200, text=readme, headers={"content-type": "text/plain"})
+
+    item = make_item(
+        source_id="gh_trending",
+        source_type="github_trending",
+        external_id="pingdotgg/t3code",
+        url="https://github.com/pingdotgg/t3code",
+        title="pingdotgg/t3code",
+        content_text="pingdotgg/t3code: coding agent control plane.",
+    )
+    out = enrich_item(item, make_ctx(handler), PipelineConfig(enrichment=EnrichmentConfig()))
+    assert out.extra.get("fulltext_fetched") is True
+    assert "<p" not in out.content_text
+    assert "<img" not in out.content_text
+    assert "The open-source control plane for coding agents." in out.content_text
+    assert "Download" in out.content_text
+    assert "Map<string, number>" in out.content_text
+    assert "vector<int>" in out.content_text
+    def handler(request):
+        assert "api.github.com" in str(request.url)
+        assert request.url.path == "/repos/acme/awesome-llm/readme"
+        return httpx.Response(
+            200,
+            text="# Awesome LLM\n\nAn open-source toolkit for building LLM agents with tools, memory and evaluation support.",
+            headers={"content-type": "text/plain"},
+        )
+
+    item = make_item(
+        source_id="gh_trending",
+        source_type="github_trending",
+        external_id="acme/awesome-llm",
+        url="https://github.com/acme/awesome-llm",
+        title="acme/awesome-llm",
+        content_text="acme/awesome-llm: An LLM toolkit.",
+    )
+    out = enrich_item(item, make_ctx(handler), PipelineConfig(enrichment=EnrichmentConfig()))
+    assert out.extra.get("fulltext_fetched") is True
+    assert out.extra.get("fulltext_source") == "github_readme"
+    assert "An open-source toolkit for building LLM agents" in out.content_text
+
+
 def test_enrich_hf_readme_strips_frontmatter(monkeypatch):
     monkeypatch.delenv("HF_ENDPOINT", raising=False)
 

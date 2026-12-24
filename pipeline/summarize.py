@@ -5,6 +5,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+from pipeline.clean import strip_embedded_html
 from pipeline.config import PipelineConfig, TagsFile
 from pipeline.llm_client import LLMClient, LLMError
 from pipeline.models import Event, SummaryResult
@@ -175,7 +176,7 @@ def fallback_summary(event: Event, tags: TagsFile, reason: str = "fallback") -> 
     p = event.primary
     raw_title = (p.title or "").strip()
     title = raw_title if len(raw_title) <= 28 else raw_title[:27] + "…"
-    text = re.sub(r"\s+", " ", (p.content_text or raw_title)).strip()
+    text = re.sub(r"\s+", " ", strip_embedded_html(p.content_text or raw_title)).strip()
     summary = text[:140] + ("…" if len(text) > 140 else "")
     detail = text[:480] + ("…" if len(text) > 480 else "")
     return SummaryResult(

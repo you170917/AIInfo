@@ -137,7 +137,7 @@ pipeline/
 workers/           Cloudflare Worker（src/index.js）+ D1 schema + wrangler.toml
 web/               Cloudflare Pages 前端（index.html / styles.css / app.js / config.js / _redirects）
 .github/workflows/ pipeline.yml（每小时管线）+ ci.yml（测试）
-tests/             106 个离线单测
+tests/             107 个离线单测
 output/            本地产物（已忽略）
 ```
 

@@ -77,6 +77,13 @@ def test_validate_summary_too_long_summary():
     assert any("summary_zh" in e for e in errors)
 
 
+def test_validate_summary_accepts_slightly_over_prompt_target():
+    result, errors = validate_summary(valid_payload(summary_zh="字" * 207), ENABLED)
+    assert errors == []
+    assert result is not None
+    assert "summary_long" in result.flags
+
+
 def test_validate_summary_soft_length_flags():
     result, errors = validate_summary(valid_payload(summary_zh="字" * 200, detail_zh="字" * 600), ENABLED)
     assert errors == []

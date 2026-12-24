@@ -108,10 +108,10 @@ def validate_summary(data: dict, enabled_tags: list[str]) -> tuple[SummaryResult
         errors.append(f"title_zh 过长({len(title)}字)")
     elif len(title) > 30:
         flags.append("title_long")
-    # 卡片摘要：目标 100-160 字符；硬范围 20-200（软超长/过短仅标记）
+    # 卡片摘要：目标 100-160 字符；硬范围 20-240（略放宽避免 200 字附近被整条 reject 触发 fallback）
     if not summary:
         errors.append("summary_zh 为空")
-    elif not (20 <= len(summary) <= 200):
+    elif not (20 <= len(summary) <= 240):
         errors.append(f"summary_zh 长度不合格({len(summary)}字)")
     else:
         if len(summary) < 80:

@@ -466,11 +466,14 @@ def run_pipeline(
             if verbose:
                 print(f"[S3] LLM 判定合并 {len(merge_pairs)} 对，事件数 {len(clusters)}", file=sys.stderr)
 
-    # S3.5 跨轮次去重：与 D1 最近 72h 已入库条目比对（URL + SimHash），避免重复摘要/重复卡片
+    # S3.5 跨轮次去重：与 D1 已入库条目比对（URL + SimHash），避免重复摘要/重复卡片。
+    # 回看窗口必须覆盖 max_age_days（默认 7 天）+ 24h 缓冲，否则 3-7 天前的旧条目会绕过跨轮去重被反复摘要和 upsert。
     cross_dropped: dict[str, int] = {}
     if store is not None and clusters:
+        max_age_days = getattr(cfg.ai_filter, "max_age_days", 7)
+        lookback_hours = max(72, int(max_age_days) * 24 + 24)
         try:
-            existing_items = store.recent_items(hours=72, limit=600)
+            existing_items = store.recent_items(hours=lookback_hours, limit=600)
         except StoreError as exc:
             existing_items = []
             if verbose:

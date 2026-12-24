@@ -902,6 +902,279 @@ sources:
       include_title_regex: '^v\d+\.\d+\.\d+$'
       min_content_chars: 500
 
+  # ---------------- 机器学习 / 深度学习框架与工具（2026-12-24 新增） ----------------
+  - id: ollama_releases
+    name: "Ollama Releases"
+    type: rss
+    url: "https://github.com/ollama/ollama/releases.atom"
+    vendor: "Ollama"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 3
+    filter:
+      include_title_regex: '^v\d+\.\d+\.\d+$'
+      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
+      min_content_chars: 150
+
+  - id: llamacpp_releases
+    name: "llama.cpp Releases"
+    type: rss
+    url: "https://github.com/ggml-org/llama.cpp/releases.atom"
+    vendor: "ggml"
+    tier: 1
+    tag_hint: "开源项目"
+    max_items_per_run: 2
+    filter:
+      # 每日构建 b#### 版本发布过于频繁（每天上百条），只保留 vX.Y 语义化正式版本
+      include_title_regex: '^v\d+\.\d+'
+      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
+      min_content_chars: 500
+
+  - id: tensorflow_blog
+    name: "TensorFlow Blog"
+    type: rss
+    url: "https://blog.tensorflow.org/feeds/posts/default?alt=rss"
+    vendor: "TensorFlow"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 3
+
+  - id: tensorflow_releases
+    name: "TensorFlow Releases"
+    type: rss
+    url: "https://github.com/tensorflow/tensorflow/releases.atom"
+    vendor: "TensorFlow"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 2
+    filter:
+      include_title_regex: '^TensorFlow \d+\.\d+\.\d+$'
+      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
+      min_content_chars: 200
+
+  - id: pytorch_blog
+    name: "PyTorch Blog"
+    type: rss
+    url: "https://pytorch.org/blog/feed/"
+    vendor: "PyTorch"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 3
+
+  - id: pytorch_releases
+    name: "PyTorch Releases"
+    type: rss
+    url: "https://github.com/pytorch/pytorch/releases.atom"
+    vendor: "PyTorch"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 2
+    filter:
+      include_title_regex: '^PyTorch \d+\.\d+\.\d+ Release$'
+      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
+      min_content_chars: 1000
+
+  - id: opencv_blog
+    name: "OpenCV Blog"
+    type: rss
+    url: "https://opencv.org/feed/"
+    vendor: "OpenCV"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 3
+    filter:
+      exclude_title_regex: '\b(sponsored|webinar|course|discount|sale|hiring|job|black friday)\b'
+
+  - id: opencv_releases
+    name: "OpenCV Releases"
+    type: rss
+    url: "https://github.com/opencv/opencv/releases.atom"
+    vendor: "OpenCV"
+    tier: 1
+    tag_hint: "开源项目"
+    max_items_per_run: 2
+    filter:
+      include_title_regex: '^OpenCV \d+\.\d+\.\d+$'
+      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
+      min_content_chars: 100
+
+  - id: langchain_blog
+    name: "LangChain Blog"
+    type: html
+    url: "https://www.langchain.com/blog"
+    vendor: "LangChain"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 3
+    parser:
+      base_url: "https://www.langchain.com"
+      list_selector: "a[href^='/blog/']"
+      link_regex: "^/blog/[^/?#]+/?$"
+      title_selector: "h1"
+      content_selector: '[class*="rich-text"]'
+      max_detail_fetches: 3
+
+  - id: langchain_releases
+    name: "LangChain Releases"
+    type: rss
+    url: "https://github.com/langchain-ai/langchain/releases.atom"
+    vendor: "LangChain"
+    tier: 2
+    tag_hint: "产品更新"
+    max_items_per_run: 2
+    filter:
+      # 仓库 release 包含多个子包，只保留主包/langchain-core 的正式版本
+      include_title_regex: '^langchain(?:-core)?==\d+\.\d+\.\d+$'
+      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
+      min_content_chars: 200
+
+  - id: langgraph_releases
+    name: "LangGraph Releases"
+    type: rss
+    url: "https://github.com/langchain-ai/langgraph/releases.atom"
+    vendor: "LangChain"
+    tier: 2
+    tag_hint: "产品更新"
+    max_items_per_run: 2
+    filter:
+      include_title_regex: '^langgraph==\d+\.\d+\.\d+$'
+      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
+      min_content_chars: 150
+
+  - id: vllm_releases
+    name: "vLLM Releases"
+    type: rss
+    url: "https://github.com/vllm-project/vllm/releases.atom"
+    vendor: "vLLM"
+    tier: 2
+    tag_hint: "产品更新"
+    max_items_per_run: 2
+    filter:
+      include_title_regex: '^v\d+\.\d+\.\d+$'
+      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
+      min_content_chars: 1000
+
+  - id: transformers_releases
+    name: "Transformers Releases"
+    type: rss
+    url: "https://github.com/huggingface/transformers/releases.atom"
+    vendor: "Hugging Face"
+    tier: 1
+    tag_hint: "产品更新"
+    max_items_per_run: 2
+    filter:
+      include_title_regex: '(?:^|\s)v\d+\.\d+\.\d+$'
+      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
+      min_content_chars: 200
+
+  - id: anthropic_skills
+    name: "Anthropic Skills (GitHub)"
+    type: rss
+    url: "https://github.com/anthropics/skills/commits/main.atom"
+    vendor: "Anthropic"
+    tier: 1
+    tag_hint: "开源项目"
+    max_items_per_run: 3
+    filter:
+      include_title_regex: '\bskills?\b'
+      exclude_title_regex: '\b(typo|readme|chore|lint|format|ci)\b'
+      min_content_chars: 20
+
+  # ---------------- 机器学习 / 深度学习研究与行业媒体（2026-12-24 新增） ----------------
+  - id: bair_blog
+    name: "BAIR Blog (Berkeley AI Research)"
+    type: rss
+    url: "https://bair.berkeley.edu/blog/feed.xml"
+    vendor: "BAIR"
+    tier: 2
+    tag_hint: "技术观点"
+    max_items_per_run: 2
+    filter:
+      exclude_title_regex: '\b(BAIR at|retrospective|announcement)\b'
+
+  - id: mit_news_ai
+    name: "MIT News · Artificial Intelligence"
+    type: rss
+    url: "https://news.mit.edu/rss/topic/artificial-intelligence2"
+    vendor: "MIT"
+    tier: 2
+    tag_hint: "技术观点"
+    max_items_per_run: 3
+    filter:
+      include_title_regex: '\b(AI|artificial intelligence|machine learning|deep learning|LLM|language model|neural|robotic|robot|model|agent|Gemini|OpenAI|computer vision|vision)\b'
+      exclude_title_regex: '\b(named|appointed|elected|honored|award|fellowship|obituary|remembering|wins?)\b'
+
+  - id: google_research_blog
+    name: "Google Research Blog"
+    type: rss
+    url: "https://research.google/blog/rss/"
+    vendor: "Google"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 3
+    filter:
+      include_title_regex: '\b(AI|artificial intelligence|machine learning|deep learning|LLM|language model|Gemini|neural|agent|transformer|vision|speech|robotics?|open-source|model)\b'
+      exclude_title_regex: '\b(webinar|call for|deadline|fellowship|award)\b'
+
+  - id: the_decoder
+    name: "The Decoder"
+    type: rss
+    url: "https://the-decoder.com/feed/"
+    vendor: "The Decoder"
+    tier: 2
+    tag_hint: "行业动态"
+    max_items_per_run: 4
+    filter:
+      exclude_title_regex: '\b(sponsored|advertorial|deal|discount|promo)\b'
+      min_content_chars: 300
+
+  - id: arstechnica_ai
+    name: "Ars Technica · AI"
+    type: rss
+    url: "https://arstechnica.com/ai/feed/"
+    vendor: "Ars Technica"
+    tier: 2
+    tag_hint: "行业动态"
+    max_items_per_run: 3
+    filter:
+      exclude_title_regex: '\b(deals?|sale|sponsored)\b'
+
+  - id: marktechpost
+    name: "MarkTechPost"
+    type: rss
+    url: "https://www.marktechpost.com/feed/"
+    vendor: "MarkTechPost"
+    tier: 2
+    tag_hint: "行业动态"
+    max_items_per_run: 3
+    filter:
+      include_title_regex: '\b(releases?|launches?|introduces?|open-?sources?|open-?weights?|model|models|benchmark|framework|agent|agents|LLM|vision|OCR|speech|robotics|inference|training|fine-?tun|research|paper|dataset|PyTorch|TensorFlow|LangChain|RAG)\b'
+      exclude_title_regex: '\b(best|top \d+|deal|discount|course|webinar|interview|hiring|jobs?|sponsored|review|guide|tutorial|explained|comparison|how to|build)\b'
+
+  - id: kdnuggets
+    name: "KDnuggets"
+    type: rss
+    url: "https://www.kdnuggets.com/feed"
+    vendor: "KDnuggets"
+    tier: 2
+    tag_hint: "技术观点"
+    max_items_per_run: 3
+    filter:
+      include_title_regex: '\b(LLM|agent|agents|RAG|model|models|machine learning|deep learning|PyTorch|TensorFlow|LangChain|MCP|OpenAI|Claude|Gemini|GPT|fine-?tun|open-source|benchmark|transformer|neural|Mamba)\b'
+      exclude_title_regex: '\b(deal|discount|course|webinar|hiring|job|sponsored|free)\b'
+
+  - id: machinelearningmastery
+    name: "MachineLearningMastery"
+    type: rss
+    url: "https://machinelearningmastery.com/feed/"
+    vendor: "MachineLearningMastery"
+    tier: 2
+    tag_hint: "技术观点"
+    max_items_per_run: 2
+    filter:
+      include_title_regex: '\b(LLM|agent|agents|RAG|transformer|fine-?tun|PyTorch|TensorFlow|LangChain|MCP|vLLM|diffusion|vision|deep learning|machine learning|model|models)\b'
+      exclude_title_regex: '\b(deal|discount|course|ebook|sponsored|best)\b'
+
   # ---------------- 厂商负责人 / 官方 X 账号（T0 / T1） ----------------
   # 未配置 X Provider 前统一 enabled: false；配置好后逐个打开
   - id: x_openai
@@ -1130,7 +1403,7 @@ sources:
       mode: front_page
       min_points: 30
       require_ai_keywords: true
-      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "Grok", "GLM", "agent", "model", "diffusion", "transformer", "RAG", "MCP", "Hugging Face", "Cursor", "Perplexity", "Kimi", "Ollama", "Codex", "Copilot", "ElevenLabs", "YOLO", "computer vision", "object detection", "segmentation", "OCR", "DINO", "SAM", "VLM", "Whisper", "speech recognition", "robotics", "Molmo", "MiniCPM", "SmolLM", "Nemotron", "Mamba", "RWKV", "on-device"]
+      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "Grok", "GLM", "agent", "model", "diffusion", "transformer", "RAG", "MCP", "Hugging Face", "Cursor", "Perplexity", "Kimi", "Ollama", "Codex", "Copilot", "ElevenLabs", "YOLO", "computer vision", "object detection", "segmentation", "OCR", "DINO", "SAM", "VLM", "Whisper", "speech recognition", "robotics", "Molmo", "MiniCPM", "SmolLM", "Nemotron", "Mamba", "RWKV", "on-device", "PyTorch", "TensorFlow", "OpenCV", "llama.cpp", "LangChain", "vLLM", "Claude Skills", "Agent Skills", "deep learning"]
 
   - id: hn_ai_search
     name: "Hacker News AI Stories"
@@ -1143,7 +1416,7 @@ sources:
       min_points: 10
       lookback_hours: 1
       lookback_hours_first_run: 12
-      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "xAI", "Grok", "GLM", "agent", "RAG", "diffusion", "Cursor", "Perplexity", "Kimi", "Ollama", "Codex", "Copilot", "MCP", "YOLO", "computer vision", "object detection", "OCR", "VLM", "Whisper"]
+      ai_keywords: ["AI", "LLM", "OpenAI", "Anthropic", "Claude", "GPT", "Gemini", "DeepSeek", "Qwen", "MiniMax", "xAI", "Grok", "GLM", "agent", "RAG", "diffusion", "Cursor", "Perplexity", "Kimi", "Ollama", "Codex", "Copilot", "MCP", "YOLO", "computer vision", "object detection", "OCR", "VLM", "Whisper", "PyTorch", "TensorFlow", "OpenCV", "llama.cpp", "LangChain", "vLLM", "Claude Skills", "Agent Skills", "deep learning"]
 
   - id: gh_trending
     name: "GitHub Trending"
@@ -1153,10 +1426,10 @@ sources:
     max_items_per_run: 15
     options:
       since: daily
-      ai_keywords: ["llm", "agent", "ai", "rag", "diffusion", "transformer", "gpt", "model", "mcp", "voice", "vision", "machine learning", "neural", "deep learning", "openai", "claude", "gemini", "deepseek", "qwen", "yolo", "ultralytics", "roboflow", "sam2", "sam3", "dino", "dinov2", "dinov3", "segmentation", "object detection", "ocr", "document ai", "vlm", "whisper", "speech", "tts", "asr", "on-device", "edge ai", "quantization", "small language model", "slm", "molmo", "smollm", "minicpm", "nemotron", "lfm", "tabpfn", "anomalib", "mamba", "rwkv", "cnn", "rnn", "vision language model", "pose estimation", "depth estimation", "anomaly detection"]
+      ai_keywords: ["llm", "agent", "ai", "rag", "diffusion", "transformer", "gpt", "model", "mcp", "voice", "vision", "machine learning", "neural", "deep learning", "openai", "claude", "gemini", "deepseek", "qwen", "yolo", "ultralytics", "roboflow", "sam2", "sam3", "dino", "dinov2", "dinov3", "segmentation", "object detection", "ocr", "document ai", "vlm", "whisper", "speech", "tts", "asr", "on-device", "edge ai", "quantization", "small language model", "slm", "molmo", "smollm", "minicpm", "nemotron", "lfm", "tabpfn", "anomalib", "mamba", "rwkv", "cnn", "rnn", "vision language model", "pose estimation", "depth estimation", "anomaly detection", "ollama", "llama.cpp", "ggml", "opencv", "pytorch", "tensorflow", "keras", "langchain", "langgraph", "vllm", "transformers", "skills", "claude skills", "agent skills"]
       fallback_min_stars: 200
       fallback_days: 7
-      fallback_keywords: ["llm", "ai agent", "machine learning", "computer vision", "yolo", "vision language model", "small language model"]
+      fallback_keywords: ["llm", "ai agent", "machine learning", "computer vision", "yolo", "vision language model", "small language model", "pytorch", "tensorflow", "langchain", "opencv", "llama.cpp"]
 
   - id: hf_models
     name: "HuggingFace Trending Models"

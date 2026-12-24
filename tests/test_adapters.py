@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 import httpx
 import pytest
 
@@ -158,6 +160,46 @@ def test_rss_adapter_basic():
     assert result.state.last_published_at.year == 2026
 
 
+def test_rss_adapter_skips_already_seen_entries_without_etag():
+    def handler(request):
+        # 模拟不返回 ETag、每次 200 返回同一份 feed 的站点
+        return httpx.Response(200, content=RSS_XML.encode("utf-8"))
+
+    src = SourceConfig(id="feed", name="Feed", type="rss", url="https://example.com/rss", tier=0, max_items_per_run=10)
+    first = RssAdapter().fetch(src, SourceState(source_id="feed"), make_ctx(handler))
+    assert len(first.items) == 2
+    assert first.state.extra.get("seen_ids")
+
+    second = RssAdapter().fetch(src, first.state, make_ctx(handler))
+    assert second.items == []
+
+
+def test_rss_adapter_returns_new_entry_after_seen_ids():
+    feed_v2 = RSS_XML.replace(
+        "</channel></rss>",
+        """  <item>
+    <title>Another new model</title>
+    <link>https://example.com/news/another</link>
+    <guid>https://example.com/news/another</guid>
+    <pubDate>Tue, 15 Dec 2026 18:00:00 GMT</pubDate>
+    <description>newer</description>
+  </item>
+</channel></rss>""",
+    )
+
+    def handler(request):
+        return httpx.Response(200, content=feed_v2.encode("utf-8"))
+
+    src = SourceConfig(id="feed", name="Feed", type="rss", url="https://example.com/rss", tier=0, max_items_per_run=10)
+    state = SourceState(
+        source_id="feed",
+        last_published_at=datetime(2026, 12, 14, 18, 0, tzinfo=timezone.utc),
+        extra={"seen_ids": ["https://example.com/news/new-model", "https://example.com/news/older"]},
+    )
+    result = RssAdapter().fetch(src, state, make_ctx(handler))
+    assert [it.title for it in result.items] == ["Another new model"]
+
+
 def test_rss_not_modified():
     def handler(request):
         return httpx.Response(304)
@@ -283,6 +325,27 @@ def test_rss_adapter_filter_min_content_and_title_regex():
         src, SourceState(source_id="releases"), make_ctx(lambda r: httpx.Response(200, content=feed.encode("utf-8")))
     )
     assert result.errors == []
+    assert [it.title for it in result.items] == ["v2.0.0"]
+
+
+def test_rss_adapter_exclude_link_regex_filters_github_prerelease_tags():
+    feed = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Releases</title>
+  <item><title>v2.0.0</title><link>https://github.com/acme/app/releases/tag/v2.0.0</link><guid>a</guid>
+    <pubDate>Mon, 14 Dec 2026 18:00:00 GMT</pubDate><description>Stable release notes.</description></item>
+  <item><title>v2.0.1</title><link>https://github.com/acme/app/releases/tag/v2.0.1-rc1</link><guid>b</guid>
+    <pubDate>Tue, 15 Dec 2026 18:00:00 GMT</pubDate><description>Release candidate notes.</description></item>
+</channel></rss>"""
+    src = SourceConfig(
+        id="releases",
+        name="Releases",
+        type="rss",
+        url="https://example.com/feed.xml",
+        filter={"exclude_link_regex": "(rc|alpha|beta)\\d*$"},
+    )
+    result = RssAdapter().fetch(
+        src, SourceState(source_id="releases"), make_ctx(lambda r: httpx.Response(200, content=feed.encode("utf-8")))
+    )
     assert [it.title for it in result.items] == ["v2.0.0"]
 
 

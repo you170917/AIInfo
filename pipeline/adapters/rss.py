@@ -26,8 +26,9 @@ def _regex_hit(patterns, text: str) -> bool:
     return False
 
 
-def _passes_filter(source: SourceConfig, title: str, raw_content: str) -> bool:
-    """可选的 entry 级过滤（source.filter）：min_content_chars / include|exclude_title_regex / exclude_content_regex。"""
+def _passes_filter(source: SourceConfig, title: str, raw_content: str, link: str = "") -> bool:
+    """可选的 entry 级过滤（source.filter）：min_content_chars / include|exclude_title_regex /
+    include|exclude_content_regex / include|exclude_link_regex。"""
     flt = source.filter or {}
     if not flt:
         return True
@@ -50,6 +51,12 @@ def _passes_filter(source: SourceConfig, title: str, raw_content: str) -> bool:
         return False
     include_content = flt.get("include_content_regex")
     if include_content and not _regex_hit(include_content, text):
+        return False
+    exclude_link = flt.get("exclude_link_regex")
+    if exclude_link and _regex_hit(exclude_link, link):
+        return False
+    include_link = flt.get("include_link_regex")
+    if include_link and not _regex_hit(include_link, link):
         return False
     return True
 
@@ -82,6 +89,8 @@ class RssAdapter(BaseAdapter):
         cutoff = (state.last_published_at - timedelta(minutes=10)) if state.last_published_at else None
 
         items: list[RawItem] = []
+        seen_ids: list[str] = list(state.extra.get("seen_ids") or [])
+        seen_set = set(seen_ids)
         for entry in parsed.entries:
             link = (entry.get("link") or "").strip()
             title = (entry.get("title") or "").strip()
@@ -101,9 +110,12 @@ class RssAdapter(BaseAdapter):
                 raw_content = entry["content"][0].get("value", "")
             else:
                 raw_content = entry.get("summary", "") or entry.get("description", "")
-            if not _passes_filter(source, title, raw_content):
+            if not _passes_filter(source, title, raw_content, link):
                 continue
             external_id = str(entry.get("id") or link)
+            # 部分 feed 不返回 ETag/304；只靠发布时间窗口会把最新一条重复抓取，按 entry ID 记忆已抓条目
+            if external_id in seen_set:
+                continue
             items.append(
                 RawItem(
                     source_id=source.id,
@@ -128,6 +140,7 @@ class RssAdapter(BaseAdapter):
         new_state.etag = resp.headers.get("etag") or state.etag
         new_state.last_modified = resp.headers.get("last-modified") or state.last_modified
         if items:
+            new_state.extra["seen_ids"] = (seen_ids + [it.external_id for it in reversed(items)])[-300:]
             newest = items[0]
             new_state.last_external_id = newest.external_id
             published_times = [it.published_at for it in items if it.published_at]

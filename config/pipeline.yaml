@@ -115,6 +115,24 @@ watched_vendors:
   - Nixtla
   - Prior Labs
   - TabPFN
+  # 机器学习 / 深度学习框架与工具（2026-12-24 新增）
+  - PyTorch
+  - TensorFlow
+  - OpenCV
+  - LangChain
+  - LangGraph
+  - vLLM
+  - llama.cpp
+  - ggml
+  - BAIR
+  - MIT
+  - The Decoder
+  - Ars Technica
+  - MarkTechPost
+  - KDnuggets
+  - MachineLearningMastery
+  - Claude Skills
+  - Agent Skills
 
 # AI 相关性硬过滤（source tier <= skip_filter_tier_max 的官方源直接跳过此过滤）
 ai_filter:
@@ -243,6 +261,24 @@ ai_filter:
     - nemotron
     - liquid ai
     - lerobot
+    # 机器学习 / 深度学习框架与技能生态（2026-12-24 新增）
+    - deep learning
+    - pytorch
+    - tensorflow
+    - tensorflow lite
+    - litert
+    - opencv
+    - langchain
+    - langgraph
+    - llama.cpp
+    - ggml
+    - vllm
+    - transformers
+    - skills
+    - skill
+    - claude skills
+    - agent skills
+    - onnx
 
 # 高信号词（命中越多 keyword_signal 越高）
 high_signal_keywords:
@@ -291,6 +327,16 @@ high_signal_keywords:
   - open weights
   - open-weight
   - sota
+  - skills
+  - skill
+  - opencv
+  - pytorch
+  - tensorflow
+  - langchain
+  - langgraph
+  - llama.cpp
+  - vllm
+  - deep learning
 
 llm:
   concurrency: 5

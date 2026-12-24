@@ -105,7 +105,7 @@ python -m pipeline sources remove  x_karpathy
 - **热门 AI 工具 X 账号**：Perplexity、Kimi、ElevenLabs、Runway、Suno；
 - **视觉 / 语音 / 小模型 / 行业应用**：Ultralytics Blog、Roboflow Blog、PaddleOCR Releases、MediaPipe Releases、Anomalib Releases、Docling Releases、MinerU Releases、MONAI Releases、FunASR Releases、whisper.cpp Releases、Ai2 Blog（Molmo/OLMo）、Liquid AI Blog（LFM）、Microsoft Research Blog、Apple ML Research、NVIDIA Technical Blog、OpenBMB News（MiniCPM）、LeRobot Releases、Nixtla Blog、TabPFN Releases；均配置标题/正文过滤以控制版本补丁与研究博客噪音；
 - **视觉 / 小模型 X 账号**：Ultralytics、Roboflow、Ai2（`@allen_ai`）；
-- **机器学习 / 深度学习框架与工具**（2026-12-24）：Ollama Releases、llama.cpp Releases（只保留 vX.Y 正式版本，过滤每天上百条 b#### 构建）、TensorFlow Blog & Releases、PyTorch Blog & Releases、OpenCV Blog（curl_cffi 回退）& Releases、LangChain Blog & Releases、LangGraph Releases、vLLM Releases、Transformers Releases、Anthropic Skills（GitHub commits，过滤非 skill 变更）；
+- **机器学习 / 深度学习框架与工具**（2026-12-24）：Ollama Releases、llama.cpp Releases（`github_releases` latest 接口，跳过 b#### prerelease 每日构建）、TensorFlow Blog & Releases、PyTorch Blog & Releases（latest 接口避开 trunk 构建）、OpenCV Blog（curl_cffi 回退）& Releases、LangChain Blog & Releases、LangGraph Releases、vLLM Releases、Transformers Releases、Anthropic Skills（GitHub commits，过滤非 skill 变更）；
 - **机器学习 / 深度学习研究与行业媒体**（2026-12-24）：BAIR Blog、MIT News AI、Google Research Blog、The Decoder、Ars Technica AI、MarkTechPost、KDnuggets、MachineLearningMastery；研究/媒体源均配置标题关键词白名单或排除列表降噪。
 
 抓取频率：`defaults.fetch_interval_min: 10`（所有网站/API 源 10 分钟增量），每个 X 源显式 `fetch_interval_min: 60`（每小时一次；仍是一个批量请求，成本不变）；全部网站/API 源统一 10 分钟增量。
@@ -126,7 +126,7 @@ python -m pipeline sources remove  x_karpathy
 ```
 config/            sources.yaml（信源） tags.yaml（标签） pipeline.yaml（阈值/权重/正文补全）
 pipeline/
-  adapters/        rss / html / hn / github_trending / huggingface / x_account
+  adapters/        rss / html / json_api / stepfun / github_releases / github_trending / hn / huggingface / x_account
   x_providers/     twittrapi（当前）/ socialdata（备用）/ third_party / rsshub
   dedup/           simhash、本地聚类、跨轮去重（crossrun）、LLM 跨语言同事件判定
   prompts/         摘要 Prompt v3（卡片摘要 + 话题正文）、去重 Prompt
@@ -137,7 +137,7 @@ pipeline/
 workers/           Cloudflare Worker（src/index.js）+ D1 schema + wrangler.toml
 web/               Cloudflare Pages 前端（index.html / styles.css / app.js / config.js / _redirects）
 .github/workflows/ pipeline.yml（每小时管线）+ ci.yml（测试）
-tests/             105 个离线单测
+tests/             106 个离线单测
 output/            本地产物（已忽略）
 ```
 

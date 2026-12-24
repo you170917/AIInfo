@@ -918,16 +918,15 @@ sources:
 
   - id: llamacpp_releases
     name: "llama.cpp Releases"
-    type: rss
-    url: "https://github.com/ggml-org/llama.cpp/releases.atom"
+    type: github_releases
+    # 每日构建 b#### 发布过于频繁且标记为 prerelease；用 GitHub latest 接口只取最新正式版（vX.Y）
+    url: "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
     vendor: "ggml"
     tier: 1
     tag_hint: "开源项目"
-    max_items_per_run: 2
+    max_items_per_run: 1
     filter:
-      # 每日构建 b#### 版本发布过于频繁（每天上百条），只保留 vX.Y 语义化正式版本
       include_title_regex: '^v\d+\.\d+'
-      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
       min_content_chars: 500
 
   - id: tensorflow_blog
@@ -963,15 +962,15 @@ sources:
 
   - id: pytorch_releases
     name: "PyTorch Releases"
-    type: rss
-    url: "https://github.com/pytorch/pytorch/releases.atom"
+    type: github_releases
+    # Releases Atom 前 10 条被 trunk 构建占满；用 latest 接口只取最新正式版
+    url: "https://api.github.com/repos/pytorch/pytorch/releases/latest"
     vendor: "PyTorch"
     tier: 1
     tag_hint: "产品更新"
-    max_items_per_run: 2
+    max_items_per_run: 1
     filter:
       include_title_regex: '^PyTorch \d+\.\d+\.\d+ Release$'
-      exclude_link_regex: '(rc|alpha|beta|dev|nightly|preview)\d*$'
       min_content_chars: 1000
 
   - id: opencv_blog

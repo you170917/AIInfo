@@ -1,4 +1,5 @@
 from pipeline.adapters.base import BaseAdapter, RunContext
+from pipeline.adapters.github_releases import GithubReleasesAdapter
 from pipeline.adapters.github_trending import GithubTrendingAdapter
 from pipeline.adapters.hn import HnAdapter
 from pipeline.adapters.html import HtmlAdapter
@@ -13,6 +14,7 @@ ADAPTERS: dict[str, BaseAdapter] = {
     HtmlAdapter.type_name: HtmlAdapter(),
     HnAdapter.type_name: HnAdapter(),
     GithubTrendingAdapter.type_name: GithubTrendingAdapter(),
+    GithubReleasesAdapter.type_name: GithubReleasesAdapter(),
     HuggingfaceAdapter.type_name: HuggingfaceAdapter(),
     XAccountAdapter.type_name: XAccountAdapter(),
     JsonApiAdapter.type_name: JsonApiAdapter(),

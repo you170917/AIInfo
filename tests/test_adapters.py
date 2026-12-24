@@ -466,7 +466,48 @@ def test_x_account_without_provider_is_graceful():
 
 
 def test_all_adapters_registered():
-    assert set(ADAPTERS) == {"rss", "html", "hn", "github_trending", "huggingface", "x_account", "json_api", "stepfun"}
+    assert set(ADAPTERS) == {
+        "rss",
+        "html",
+        "hn",
+        "github_trending",
+        "github_releases",
+        "huggingface",
+        "x_account",
+        "json_api",
+        "stepfun",
+    }
+
+
+def test_github_releases_adapter_latest_and_dedupe():
+    payload = {
+        "tag_name": "v1.2.0",
+        "name": "v1.2.0",
+        "html_url": "https://github.com/ggml-org/llama.cpp/releases/tag/v1.2.0",
+        "published_at": "2026-12-16T10:52:54Z",
+        "body": "Stable release notes with enough detail for the summary pipeline." * 20,
+        "author": {"login": "ggerganov"},
+    }
+
+    def handler(request):
+        assert request.url.path == "/repos/ggml-org/llama.cpp/releases/latest"
+        return httpx.Response(200, json=payload)
+
+    src = SourceConfig(
+        id="llamacpp_releases",
+        name="llama.cpp Releases",
+        type="github_releases",
+        url="https://api.github.com/repos/ggml-org/llama.cpp/releases/latest",
+        filter={"include_title_regex": r"^v\d+\.\d+"},
+    )
+    first = ADAPTERS["github_releases"].fetch(src, SourceState(source_id=src.id), make_ctx(handler))
+    assert first.errors == []
+    assert len(first.items) == 1
+    assert first.items[0].external_id == "v1.2.0"
+    assert first.items[0].published_at.year == 2026
+
+    second = ADAPTERS["github_releases"].fetch(src, first.state, make_ctx(handler))
+    assert second.items == []
 
 
 def test_parse_datetime_day_month_year():

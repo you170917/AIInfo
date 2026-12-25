@@ -37,7 +37,8 @@ html, body {
   margin: 0;
   padding: 0;
   max-width: 100%;
-  overflow-x: hidden;
+  /* 用 clip 而不是 hidden：hidden 会把 body 变成滚动容器，导致 position: sticky 顶部栏失效 */
+  overflow-x: clip;
   background: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
@@ -52,10 +53,14 @@ a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; }
 
 /* ---------- top bar ---------- */
-.topbar {
+/* 吸顶放在外层 slot：.topbar 的父级只有 56px 高，直接给 .topbar 设 sticky 会在滚动后随父级滚走 */
+#topbar-slot {
   position: sticky;
   top: 0;
   z-index: 30;
+}
+.topbar {
+  position: relative;
   height: var(--header-h);
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: saturate(160%) blur(14px);

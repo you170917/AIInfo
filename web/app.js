@@ -67,7 +67,7 @@
   function openLightbox(url) {
     if (!lightbox || !lightboxImg) return;
     const safe = safeImageUrl(url);
-    if (!safe) return;
+    if (!safe || !lightbox.hidden) return;
     lightboxImg.src = safe;
     lightbox.hidden = false;
     requestAnimationFrame(() => lightbox.classList.add("open"));
@@ -354,6 +354,13 @@
     </article>`;
   }
 
+  function applyCardClamps() {
+    document.querySelectorAll(".card-title, .card-summary").forEach((el) => {
+      el.classList.remove("is-clamped");
+      if (el.scrollHeight > el.clientHeight + 1) el.classList.add("is-clamped");
+    });
+  }
+
   function renderFeedDom({ skeleton = false } = {}) {
     const f = state.feed;
     if (skeleton) {
@@ -375,6 +382,7 @@
     </div>${footerHtml()}`;
     bindFeedEvents();
     setupInfinite();
+    applyCardClamps();
   }
 
   function bindFeedEvents() {
@@ -532,7 +540,7 @@
     const imagesHtml = images.length
       ? `<div class="detail-images" aria-label="话题配图">${images
           .map(
-            (url) => `<button type="button" class="detail-image-btn" data-full="${esc(url)}" aria-label="查看大图">
+            (url) => `<button type="button" class="detail-image-btn" data-full="${esc(url)}" aria-label="双击查看大图" title="双击查看大图">
               <img src="${esc(url)}" alt="话题配图" loading="lazy" decoding="async" referrerpolicy="no-referrer">
             </button>`
           )
@@ -566,6 +574,8 @@
       ${footerHtml()}
     </div>`;
 
+    let lastTapTime = 0;
+    let lastTapBtn = null;
     document.querySelectorAll(".detail-image-btn").forEach((btn) => {
       const img = btn.querySelector("img");
       if (img) {
@@ -577,7 +587,24 @@
         img.addEventListener("error", dropImage);
         if (img.complete && img.naturalWidth === 0) dropImage();
       }
-      btn.addEventListener("click", () => openLightbox(btn.getAttribute("data-full")));
+      const openThis = () => openLightbox(btn.getAttribute("data-full"));
+      btn.addEventListener("dblclick", (ev) => {
+        ev.preventDefault();
+        openThis();
+      });
+      // 兼容不派发 dblclick 的移动端浏览器：400ms 内连续两次点击/轻触视为双击
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        const now = Date.now();
+        if (lastTapBtn === btn && now - lastTapTime <= 400) {
+          lastTapTime = 0;
+          lastTapBtn = null;
+          openThis();
+        } else {
+          lastTapTime = now;
+          lastTapBtn = btn;
+        }
+      });
     });
 
     const favBtn = document.getElementById("favBtn");
@@ -655,11 +682,12 @@
   // ------------------------------------------------------------------ init
   function initLightbox() {
     if (!lightbox || !lightboxImg) return;
+    // 放大后单击/轻触屏幕任意位置即关闭预览
     lightbox.addEventListener("click", (ev) => {
-      if (ev.target === lightbox) closeLightbox();
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeLightbox();
     });
-    const closeBtn = document.getElementById("lightbox-close");
-    if (closeBtn) closeBtn.addEventListener("click", closeLightbox);
   }
 
   function initDrawer() {

@@ -211,34 +211,47 @@ body.detail-mode .topbar-inner { max-width: var(--detail-max); }
 .card:active { transform: scale(0.995); }
 .card:focus-visible { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
 
+/* 不使用 display:-webkit-box 做多行截断（部分移动端浏览器返回页面后会把它缩成 min-content 窄列）；
+   改用块级元素 + max-height 截断，超过行数时由 JS 加 .is-clamped 显示省略号 */
 .card-title {
+  position: relative;
+  display: block;
   width: 100%;
   max-width: 100%;
+  max-height: calc(1.55em * 2);
   margin: 0 0 12px;
   font-size: 19px;
   line-height: 1.55;
   font-weight: 700;
   letter-spacing: 0.1px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
   overflow: hidden;
-  word-break: break-all;
+  word-break: break-word;
   overflow-wrap: anywhere;
 }
 .card-summary {
+  position: relative;
+  display: block;
   width: 100%;
   max-width: 100%;
+  max-height: calc(1.75em * 4);
   margin: 0 0 16px;
   font-size: 15px;
   line-height: 1.75;
   color: var(--text-2);
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
   overflow: hidden;
-  word-break: break-all;
+  word-break: break-word;
   overflow-wrap: anywhere;
+}
+.card-title.is-clamped::after,
+.card-summary.is-clamped::after {
+  content: "…";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding-left: 6px;
+  background: var(--card);
+  line-height: inherit;
+  color: inherit;
 }
 .card-meta {
   display: flex; align-items: center; justify-content: space-between;
@@ -353,6 +366,9 @@ body.detail-mode .topbar-inner { max-width: var(--detail-max); }
   overflow: hidden;
   cursor: zoom-in;
   line-height: 0;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .detail-image-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .detail-image-btn img {
@@ -374,6 +390,7 @@ body.detail-mode .topbar-inner { max-width: var(--detail-max); }
   background: rgba(8, 9, 11, 0.92);
   opacity: 0;
   transition: opacity 0.18s ease;
+  touch-action: manipulation;
 }
 .lightbox[hidden] { display: none; }
 .lightbox.open { opacity: 1; }
@@ -384,6 +401,7 @@ body.detail-mode .topbar-inner { max-width: var(--detail-max); }
   border-radius: 8px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   background: #111214;
+  cursor: zoom-out;
 }
 .lightbox-close {
   position: absolute;
@@ -491,8 +509,8 @@ body.detail-mode .topbar-inner { max-width: var(--detail-max); }
     margin-bottom: 16px;
     padding: 24px 26px 16px;
   }
-  .card-title { font-size: 21px; line-height: 1.5; margin-bottom: 14px; }
-  .card-summary { font-size: 15.5px; line-height: 1.8; }
+  .card-title { font-size: 21px; line-height: 1.5; max-height: calc(1.5em * 2); margin-bottom: 14px; }
+  .card-summary { font-size: 15.5px; line-height: 1.8; max-height: calc(1.8em * 4); }
   .card-meta { font-size: 13.5px; }
   .drawer { width: min(420px, 38vw); }
 

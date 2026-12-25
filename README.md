@@ -8,7 +8,7 @@
 - 仓库：https://github.com/you170917/AIInfo （公开）
 - **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每 10 分钟触发（网站源 10 分钟增量、X 源 60 分钟增量）+ TwittrAPI X 数据源；
 - **M3**：`/api/news`、`/api/news/:id`、`/api/tags` + Web/H5 前端（`web/`，悬浮卡片流 + 话题详情页，不展示标签与话题追踪），部署到 Cloudflare Pages；
-- **内容**：卡片摘要 `summary_zh`（2-4 句 100-160 字）+ 话题正文 `detail_zh`（4-8 句 250-500 字）+ 高亮词 `highlights`；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
+- **内容**：卡片摘要 `summary_zh`（2-4 句 100-160 字）+ 话题正文 `detail_zh`（4-8 句 250-500 字）+ 高亮词 `highlights` + 详情页配图 `images`（RSS/HTML/JSON API/X/正文补全抽取，最多 8 张，点击查看大图）；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
 
 ## 管线运行模式
 
@@ -23,7 +23,7 @@ python -m pipeline sources validate      # 校验 sources/tags/pipeline 配置
 python -m pipeline run                   # 本地无 Worker 配置时自动 dry-run
 python -m pipeline run --only hf_papers --dry-run --limit 5
 python -m pipeline run --ignore-interval # 忽略 fetch_interval_min 强制抓所有启用源
-python -m pytest -q                      # 99 个离线单测
+python -m pytest -q                      # 115 个离线单测
 ```
 
 `.env` 常用变量（参考 `.env.example`）：`DEEPSEEK_API_KEY`、`BASE_URL_OPENAI`、`MODEL`、`SOCIALDATA_API_KEY`、`WORKER_BASE_URL`、`INTERNAL_TOKEN`。本地访问 HuggingFace 慢时可设 `HF_ENDPOINT=https://hf-mirror.com`。
@@ -33,7 +33,7 @@ python -m pytest -q                      # 99 个离线单测
 | 路径 | 鉴权 | 说明 |
 |---|---|---|
 | `GET /api/news?limit=20&cursor=&tag=&vendor=&since=` | 无 | 卡片流分页（含 `summary`、`related_count`、`is_ad`） |
-| `GET /api/news/:id` | 无 | 话题详情（`detail`、`highlights`、`source` 链接卡片、`timeline` 话题追踪） |
+| `GET /api/news/:id` | 无 | 话题详情（`detail`、`highlights`、`images` 配图、`source` 链接卡片、`timeline` 话题追踪） |
 | `GET /api/tags` | 无 | 标签与条目计数 |
 | `POST /api/internal/sources/sync` | `INTERNAL_TOKEN` | 同步 YAML 信源并返回运行态信源 + 增量状态 |
 | `POST /api/internal/items/batch` | `INTERNAL_TOKEN` | 批量 upsert items + item_links |
@@ -71,7 +71,7 @@ npx wrangler pages deploy . --project-name ai-daily --branch main   # 得到 htt
 
 无构建依赖的静态 SPA（原生 ES2020 + CSS），可直接由 Cloudflare Pages 托管：
 - `/`：悬浮卡片信息流（标题、多句摘要 4 行截断、相对时间、`N 家媒体报道`、分享、骨架屏、无限滚动；不展示标签）
-- `/topic/:id`：话题详情页（返回、长标题、正文高亮、收藏/分享、来源链接卡片；不展示话题追踪）
+- `/topic/:id`：话题详情页（返回、长标题、正文高亮、配图画廊与大图查看、收藏/分享、来源链接卡片；不展示话题追踪）
 - 本地预览：`python -m http.server 8788`（`web/` 目录），打开 `http://127.0.0.1:8788/?api=http://127.0.0.1:8787`（把 `api` 参数指向本地 Worker）。
 
 ## 信源管理（增删入口）
@@ -92,13 +92,13 @@ python -m pipeline sources remove  x_karpathy
 ### X（Twitter）数据源：TwittrAPI
 
 `config/sources.yaml` 中 `x_provider.type: twittrapi`，密钥来自 `TWITTRAPI_API_KEY`（https://www.twittrapi.com ，$0.0001/次调用，新账号 $0.50 试用额度，速率 3 请求/秒）。
-- TwittrAPI 的 `/search` 需要首次充值后才可用，所以采用 trial 可用的批量时间线接口 `GET /user/tweets/for/users?userIds=...&count=20&format=simple`（一次最多 20 个用户，**按用户计费**：20 个启用账号每次约 $0.0020，每小时一轮约 $0.048/天，试用 $0.50 约够 10 天但 7 天后需充值）。
+- TwittrAPI 的 `/search` 需要首次充值后才可用，所以采用 trial 可用的批量时间线接口 `GET /user/tweets/for/users?userIds=...&count=20&format=simple`（一次最多 20 个用户，**按用户计费**：28 个启用账号每小时 2 个批量请求，约 $0.067/天，约 $2/月，在 $10 月预算内）。
 - 各账号的数字 `user_id` 已预先解析并写入 `config/sources.yaml` 的 `options.user_id`（MiniMax 官方 handle 已更正为 `@MiniMax__AI`）；缺失时会自动按 handle 查询。
-- 接口没有 `since_id`，返回后按 `since_time` + 各源 `seen_ids` 做增量过滤，并排除回复/转推。[@elonmusk](https://x.com/elonmusk) 默认停用；20 个启用账号 = 12 个官方/负责人 + 5 个 AI 工具（Perplexity/Kimi/ElevenLabs/Runway/Suno）+ 3 个视觉/小模型账号（Ultralytics/Roboflow/Ai2），正好一次批量请求覆盖。
+- 接口没有 `since_id`，返回后按 `since_time` + 各源 `seen_ids` 做增量过滤，并排除回复/转推；推文 `media` 中的照片/视频封面会写入 `images`。[@elonmusk](https://x.com/elonmusk) 默认停用；28 个启用账号 = 12 个官方/负责人 + 5 个 AI 工具（Perplexity/Kimi/ElevenLabs/Runway/Suno）+ 3 个视觉/小模型账号（Ultralytics/Roboflow/Ai2）+ 8 个高频研究/工程账号（ArtificialAnlys/swyx/minchoi/simonw/_akhaliq/huggingface/arankomatsuzaki/_jasonwei），每小时 2 个批量请求覆盖（上限 3）。
 
-### 新增信源（2026-12-22 / 12-23 / 12-24）
+### 新增信源（2026-12-22 / 12-23 / 12-24 / 12-25）
 
-共 115 个信源（启用 113）：非 X 网站/API 源 94 个（含 1 个停用 `import_ai`）+ X 源 21 个（20 启用，`@elonmusk` 停用）。除原有厂商官方博客与 X 外，新增：
+共 130 个信源（启用 128）：非 X 网站/API 源 101 个（含 1 个停用 `import_ai`）+ X 源 29 个（28 启用，`@elonmusk` 停用）。除原有厂商官方博客与 X 外，新增：
 - **AI 工具/产品更新**：Cursor Changelog、Ollama Blog、GitHub Copilot Changelog、GitHub Blog AI & ML、Hugging Face Blog、Product Hunt · AI、Claude Code Releases（过滤纯 bugfix 版本）、Vercel Changelog、Codex Changelog & Releases、OpenCode Changelog、Pi Coding Agent Changelog；
 - **厂商官方**：Meta AI Blog（HTML，官方 RSS 非良构）、Mistral AI News（HTML）、Kimi Research Blog（`www.kimi.com/blog/`）、Kimi 资讯（`www.kimi.com/news/`）、Z.ai Release Notes（HTML 单页多条目解析）、Cohere Blog、ByteDance Seed Blog（JSON API）、Black Forest Labs Blog、Sakana AI Blog、阶跃星辰 StepFun News（SPA bundle 解析）、AI21 Labs Blog、LG AI Research Blog（JSON API）、Thinking Machines Lab（Connectionism 博客 + News）、Cognition Blog、Kyutai Blog、腾讯混元（JSON API）、TypeSafe AI Blog (JEV)、小米 MiMo 模型更新；
 - **高质量 AI 媒体/独立博客**：Simon Willison、Latent Space、One Useful Thing、Interconnects、Ahead of AI（Sebastian Raschka）、TechCrunch AI、The Verge AI、MIT Technology Review AI、Import AI（Substack 对 Actions IP 返回 Cloudflare 403，暂 `enabled: false`）；
@@ -106,9 +106,12 @@ python -m pipeline sources remove  x_karpathy
 - **视觉 / 语音 / 小模型 / 行业应用**：Ultralytics Blog、Roboflow Blog、PaddleOCR Releases、MediaPipe Releases、Anomalib Releases、Docling Releases、MinerU Releases、MONAI Releases、FunASR Releases、whisper.cpp Releases、Ai2 Blog（Molmo/OLMo）、Liquid AI Blog（LFM）、Microsoft Research Blog、Apple ML Research、NVIDIA Technical Blog、OpenBMB News（MiniCPM）、LeRobot Releases、Nixtla Blog、TabPFN Releases；均配置标题/正文过滤以控制版本补丁与研究博客噪音；
 - **视觉 / 小模型 X 账号**：Ultralytics、Roboflow、Ai2（`@allen_ai`）；
 - **机器学习 / 深度学习框架与工具**（2026-12-24）：Ollama Releases、llama.cpp Releases（`github_releases` latest 接口，跳过 b#### prerelease 每日构建）、TensorFlow Blog & Releases、PyTorch Blog & Releases（latest 接口避开 trunk 构建）、OpenCV Blog（curl_cffi 回退）& Releases、LangChain Blog & Releases、LangGraph Releases、vLLM Releases、Transformers Releases、Anthropic Skills（GitHub commits，过滤非 skill 变更）；
-- **机器学习 / 深度学习研究与行业媒体**（2026-12-24）：BAIR Blog、MIT News AI、Google Research Blog、The Decoder、Ars Technica AI、MarkTechPost、KDnuggets、MachineLearningMastery；研究/媒体源均配置标题关键词白名单或排除列表降噪。
+- **机器学习 / 深度学习研究与行业媒体**（2026-12-24）：BAIR Blog、MIT News AI、Google Research Blog、The Decoder、Ars Technica AI、MarkTechPost、KDnuggets、MachineLearningMastery；研究/媒体源均配置标题关键词白名单或排除列表降噪；
+- **高频 AI 媒体 / 官方工程博客**（2026-12-25）：SiliconANGLE AI、AWS Machine Learning Blog、InfoQ AI/ML、Databricks Blog、TLDR AI、Cloudflare AI Blog、Amazon Science；AWS/Databricks/Amazon Science 用标题白名单保留模型、Agent、Bedrock 等技术内容；
+- **高频 AI 研究 / 工程 / 工具 X 账号**（2026-12-25）：ArtificialAnlys、swyx、minchoi、simonw、_akhaliq、huggingface、arankomatsuzaki、_jasonwei（24h 实测发帖量 3-12 条）；HF Daily Papers 单日抓取上限 20→30；修复 `json_api` 适配器按 `seen_ids` 去重，避免每轮重复返回旧内容；
+- **详情页配图**（2026-12-25）：新增 `pipeline/images.py`，从 RSS/HTML/JSON API/X/正文补全抽取并清洗图片（过滤头像/logo/badge/SVG/统计像素），写入 D1 `items.images_json`，`/api/news/:id` 返回 `images`，Web 详情页支持配图画廊与大图查看；线上需执行 `workers/migrations/20261225_add_item_images.sql`。
 
-抓取频率：`defaults.fetch_interval_min: 10`（所有网站/API 源 10 分钟增量），每个 X 源显式 `fetch_interval_min: 60`（每小时一次；仍是一个批量请求，成本不变）；全部网站/API 源统一 10 分钟增量。
+抓取频率：`defaults.fetch_interval_min: 10`（所有网站/API 源 10 分钟增量），每个 X 源显式 `fetch_interval_min: 60`（每小时一次；28 个启用账号分 2 个批量请求，单轮上限 3）；全部网站/API 源统一 10 分钟增量。
 定时任务：GitHub Actions `cron: "*/10 * * * *"`；Worker Cron `"5-59/10 * * * *"` 错峰兜底（每 10 分钟检查，9 分钟内无运行则由 `GITHUB_DISPATCH_TOKEN` 触发 `workflow_dispatch`）。
 
 ### 反爬抓取策略（`pipeline/fetcher.py`）
@@ -130,14 +133,14 @@ pipeline/
   x_providers/     twittrapi（当前）/ socialdata（备用）/ third_party / rsshub
   dedup/           simhash、本地聚类、跨轮去重（crossrun）、LLM 跨语言同事件判定
   prompts/         摘要 Prompt v3（卡片摘要 + 话题正文）、去重 Prompt
-  clean.py enrich.py score.py summarize.py llm_client.py run.py cli.py
+  clean.py images.py enrich.py score.py summarize.py llm_client.py run.py cli.py
   d1_client.py     Worker 内部 API 客户端（M2）
   sources_tool.py  YAML 文本级增删改（保留注释）
   tags.py          标签枚举管理
 workers/           Cloudflare Worker（src/index.js）+ D1 schema + wrangler.toml
 web/               Cloudflare Pages 前端（index.html / styles.css / app.js / config.js / _redirects）
 .github/workflows/ pipeline.yml（每小时管线）+ ci.yml（测试）
-tests/             107 个离线单测
+tests/             115 个离线单测
 output/            本地产物（已忽略）
 ```
 

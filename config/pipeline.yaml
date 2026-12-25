@@ -133,6 +133,20 @@ watched_vendors:
   - MachineLearningMastery
   - Claude Skills
   - Agent Skills
+  # 高频 AI 媒体 / 工程博客 / 研究账号（2026-12-25 新增）
+  - Artificial Analysis
+  - SiliconANGLE
+  - InfoQ
+  - Databricks
+  - TLDR
+  - Cloudflare
+  - Amazon Science
+  - AWS
+  - Simon Willison
+  - Min Choi
+  - swyx
+  - Aran Komatsuzaki
+  - Jason Wei
 
 # AI 相关性硬过滤（source tier <= skip_filter_tier_max 的官方源直接跳过此过滤）
 ai_filter:
@@ -279,6 +293,15 @@ ai_filter:
     - claude skills
     - agent skills
     - onnx
+    # 评测 / Agent 工程（2026-12-25）
+    - evaluation
+    - evals
+    - leaderboard
+    - arena
+    - agentic
+    - coding agent
+    - context engineering
+    - harness
 
 # 高信号词（命中越多 keyword_signal 越高）
 high_signal_keywords:
@@ -337,6 +360,12 @@ high_signal_keywords:
   - llama.cpp
   - vllm
   - deep learning
+  - evaluation
+  - evals
+  - leaderboard
+  - agentic
+  - coding agent
+  - context engineering
 
 llm:
   concurrency: 5

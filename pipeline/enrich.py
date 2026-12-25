@@ -20,6 +20,7 @@ from selectolax.lexbor import LexborHTMLParser
 from pipeline.adapters.base import RunContext, request_with_retry
 from pipeline.clean import detect_language, strip_embedded_html, truncate_content
 from pipeline.config import PipelineConfig
+from pipeline.images import extract_images_from_html, extract_markdown_images, merge_images
 from pipeline.models import RawItem
 
 REMOVE_SELECTORS = "script, style, noscript, svg, iframe, nav, footer, header, aside, form"
@@ -180,7 +181,7 @@ def _set_attempted(item: RawItem, fetched: bool = False, source_kind: str = "") 
     return item.model_copy(update={"extra": extra})
 
 
-def _accept(item: RawItem, text: str, kind: str, max_chars: int) -> RawItem:
+def _accept(item: RawItem, text: str, kind: str, max_chars: int, images: list[str] | None = None) -> RawItem:
     text = truncate_content(_normalize_markdown(strip_embedded_html(text)), max_chars)
     if len(text) < 120:
         return _set_attempted(item, fetched=False)
@@ -189,6 +190,7 @@ def _accept(item: RawItem, text: str, kind: str, max_chars: int) -> RawItem:
     return item.model_copy(
         update={
             "content_text": text,
+            "images": merge_images(item.images, images or []),
             "language": detect_language(f"{item.title} {text}"),
             "extra": extra,
         }
@@ -240,25 +242,27 @@ def _fetch_hf_readme(item: RawItem, ctx: RunContext, timeout: float, max_chars: 
     return ""
 
 
-def _fetch_generic(item: RawItem, ctx: RunContext, timeout: float, max_chars: int) -> str:
+def _fetch_generic(item: RawItem, ctx: RunContext, timeout: float, max_chars: int) -> tuple[str, list[str]]:
     url = item.url
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
-        return ""
+        return "", []
     if any(parts.netloc.lower().endswith(h) for h in SKIP_HOSTS):
-        return ""
+        return "", []
     if parts.path.lower().endswith((".pdf", ".zip", ".mp4", ".png", ".jpg", ".jpeg", ".webp")):
-        return ""
+        return "", []
     headers = {"Accept": "text/html,application/xhtml+xml"}
     resp = request_with_retry(ctx, url, headers=headers, timeout=timeout, retries=1, allow_browser=True)
     if resp.status_code >= 400:
-        return ""
+        return "", []
     ctype = (resp.headers.get("content-type") or "").lower()
     if ctype and not any(t in ctype for t in ("html", "xml", "text/plain")):
-        return ""
+        return "", []
     if "text/plain" in ctype:
-        return resp.text
-    return extract_article_text(resp.text, max_chars=max_chars)
+        return resp.text, extract_markdown_images(resp.text, base_url=url, limit=6)
+    return extract_article_text(resp.text, max_chars=max_chars), extract_images_from_html(
+        resp.text, base_url=url, limit=6
+    )
 
 
 def enrich_item(item: RawItem, ctx: RunContext, cfg: PipelineConfig) -> RawItem:
@@ -273,6 +277,7 @@ def enrich_item(item: RawItem, ctx: RunContext, cfg: PipelineConfig) -> RawItem:
     timeout = float(e.timeout_sec)
     text = ""
     kind = ""
+    images: list[str] = []
     try:
         if item.source_type == "hn":
             text = _fetch_hn_discussion(item, ctx, timeout, e.max_chars)
@@ -280,6 +285,11 @@ def enrich_item(item: RawItem, ctx: RunContext, cfg: PipelineConfig) -> RawItem:
         elif item.source_type == "github_trending" and e.github_readme:
             text = _fetch_github_readme(item, ctx, timeout, e.max_chars)
             kind = "github_readme"
+            full_name = _github_full_name(item)
+            if text and full_name:
+                images = extract_markdown_images(
+                    text, base_url=f"https://github.com/{full_name}/raw/HEAD/", limit=4
+                )
         elif (
             item.source_type == "huggingface"
             and e.hf_readme
@@ -287,14 +297,19 @@ def enrich_item(item: RawItem, ctx: RunContext, cfg: PipelineConfig) -> RawItem:
         ):
             text = _fetch_hf_readme(item, ctx, timeout, e.max_chars)
             kind = "hf_readme"
+            mid = (item.external_id or "").strip().strip("/")
+            if text and mid:
+                base = (os.environ.get("HF_ENDPOINT") or "https://huggingface.co").rstrip("/")
+                images = extract_markdown_images(text, base_url=f"{base}/{mid}/resolve/main/", limit=4)
         else:
-            text = _fetch_generic(item, ctx, timeout, e.max_chars)
+            text, images = _fetch_generic(item, ctx, timeout, e.max_chars)
             kind = "article"
     except Exception:
         text = ""
+        images = []
 
     if text and len(text) >= 120:
-        return _accept(item, text, kind, e.max_chars)
+        return _accept(item, text, kind, e.max_chars, images=images)
     return _set_attempted(item, fetched=False)
 
 

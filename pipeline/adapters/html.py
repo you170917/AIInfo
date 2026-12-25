@@ -9,7 +9,15 @@ from selectolax.lexbor import LexborHTMLParser
 from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, request_with_retry
 from pipeline.clean import canonicalize_url, sha1
 from pipeline.config import HtmlParserConfig, SourceConfig
+from pipeline.images import extract_images_from_html, merge_images
 from pipeline.models import FetchResult, RawItem, SourceState, utcnow
+
+
+def _node_html(node) -> str:
+    try:
+        return node.html or ""
+    except Exception:
+        return ""
 
 
 def _jsonld_date(tree: LexborHTMLParser):
@@ -174,6 +182,7 @@ class HtmlAdapter(BaseAdapter):
             if not title:
                 continue
 
+            content_node = None
             if parser.item_section_mode:
                 # 标题分节模式：标题 + 后续兄弟节点直至下一个同级标题
                 if parser.item_title_selector:
@@ -194,6 +203,11 @@ class HtmlAdapter(BaseAdapter):
                     if content_node is not None
                     else node.text(separator="\n", strip=True)
                 )
+
+            image_source = content_node if content_node is not None else node
+            images = extract_images_from_html(
+                _node_html(image_source), base_url=source.url or base_url, include_meta=False
+            )
 
             # 日期：节点属性（datetime/data-date/id，如 2026-08-26）或节点文本中的 ISO 日期
             published_at = None
@@ -250,6 +264,7 @@ class HtmlAdapter(BaseAdapter):
                     published_at=published_at,
                     fetched_at=utcnow(),
                     content_text=content or title,
+                    images=images,
                 )
             )
 
@@ -358,15 +373,22 @@ class HtmlAdapter(BaseAdapter):
             published_at = jsonld_dt
 
         content_text = ""
+        inline_images: list[str] = []
         if parser.content_selector:
             node = tree.css_first(parser.content_selector)
             if node:
                 content_text = node.text(separator="\n", strip=True)
+                inline_images.extend(
+                    extract_images_from_html(_node_html(node), base_url=url, include_meta=False)
+                )
         if not content_text:
             for sel in ("article", "main"):
                 node = tree.css_first(sel)
                 if node and len(node.text(strip=True)) > 80:
                     content_text = node.text(separator="\n", strip=True)
+                    inline_images.extend(
+                        extract_images_from_html(_node_html(node), base_url=url, include_meta=False)
+                    )
                     break
         if not content_text:
             for tag in tree.css("script, style, noscript, svg, nav, footer, header"):
@@ -397,6 +419,10 @@ class HtmlAdapter(BaseAdapter):
                 if m2:
                     published_at = parse_datetime(m2.group(1))
 
+        meta_images = extract_images_from_html(
+            html, base_url=url, include_meta=True, include_inline=False
+        )
+        images = merge_images(meta_images, inline_images)
         return RawItem(
             source_id=source.id,
             source_type=source.type,
@@ -407,6 +433,7 @@ class HtmlAdapter(BaseAdapter):
             published_at=published_at,
             fetched_at=utcnow(),
             content_text=content_text or title,
+            images=images,
             is_backfill=is_backfill,
             extra={"site_name": site_name},
         )

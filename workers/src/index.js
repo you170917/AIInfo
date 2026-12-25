@@ -256,6 +256,7 @@ async function handleNewsDetail(request, env, ctx, url, idParam) {
     summary: row.summary_zh,
     detail: row.detail_zh || row.summary_zh,
     highlights: safeJsonParse(row.highlights_json, []),
+    images: safeJsonParse(row.images_json, []),
     tag: row.tag,
     importance: row.importance,
     vendor: row.vendor,
@@ -390,8 +391,8 @@ async function handleItemsBatch(request, env) {
         `INSERT INTO items (
           event_key, title_zh, summary_zh, detail_zh, tag, importance, entities_json, highlights_json, vendor,
           source_id, source_name, source_type, source_url, source_tier, published_at, first_seen_at, updated_at,
-          score, heat, simhash, metrics_json, summary_status, quality_flags_json, raw_title, raw_excerpt, is_ad, ad_payload_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          score, heat, simhash, metrics_json, images_json, summary_status, quality_flags_json, raw_title, raw_excerpt, is_ad, ad_payload_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(event_key) DO UPDATE SET
           title_zh = excluded.title_zh, summary_zh = excluded.summary_zh, detail_zh = excluded.detail_zh,
           tag = excluded.tag, importance = excluded.importance, entities_json = excluded.entities_json,
@@ -399,7 +400,9 @@ async function handleItemsBatch(request, env) {
           source_id = excluded.source_id, source_name = excluded.source_name, source_type = excluded.source_type,
           source_url = excluded.source_url, source_tier = excluded.source_tier, published_at = excluded.published_at,
           updated_at = excluded.updated_at, score = excluded.score, heat = excluded.heat, simhash = excluded.simhash,
-          metrics_json = excluded.metrics_json, summary_status = excluded.summary_status,
+          metrics_json = excluded.metrics_json,
+          images_json = CASE WHEN excluded.images_json != '[]' THEN excluded.images_json ELSE items.images_json END,
+          summary_status = excluded.summary_status,
           quality_flags_json = excluded.quality_flags_json, raw_title = excluded.raw_title, raw_excerpt = excluded.raw_excerpt`
       ).bind(
         eventKey,
@@ -423,6 +426,7 @@ async function handleItemsBatch(request, env) {
         Number(it.heat || 0),
         it.simhash || null,
         JSON.stringify(it.metrics || {}),
+        JSON.stringify(Array.isArray(it.images) ? it.images : []),
         it.summary_status || "ok",
         JSON.stringify(it.quality_flags || []),
         it.raw_title || null,

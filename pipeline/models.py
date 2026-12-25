@@ -36,6 +36,7 @@ class RawItem(BaseModel):
     fetched_at: datetime = Field(default_factory=utcnow)
     language: str | None = None
     content_text: str = ""
+    images: list[str] = Field(default_factory=list)
     metrics: dict[str, Any] = Field(default_factory=dict)
     tags_hint: list[str] = Field(default_factory=list)
     is_backfill: bool = False

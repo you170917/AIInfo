@@ -56,7 +56,18 @@ def test_twittrapi_batch_filters_and_maps(monkeypatch):
             200,
             json={
                 "data": [
-                    tweet("1", "111", "OpenAI", "New model released", NOW - timedelta(minutes=5), urls=["https://openai.com/blog"]),
+                    tweet(
+                        "1",
+                        "111",
+                        "OpenAI",
+                        "New model released",
+                        NOW - timedelta(minutes=5),
+                        urls=["https://openai.com/blog"],
+                        media=[
+                            {"type": "photo", "url": "https://pbs.twimg.com/media/bench.png", "previewUrl": "https://pbs.twimg.com/media/bench.png"},
+                            {"type": "video", "url": "https://video.twimg.com/x.mp4", "previewUrl": "https://pbs.twimg.com/media/poster.jpg"},
+                        ],
+                    ),
                     tweet("2", "222", "AnthropicAI", "Old tweet", NOW - timedelta(hours=30)),
                     tweet("3", "111", "OpenAI", "Reply tweet", NOW - timedelta(minutes=4), replyTo={"id": "99"}),
                     tweet("4", "111", "OpenAI", "RT @someone", NOW - timedelta(minutes=3), retweetOf={"id": "88"}),
@@ -76,6 +87,7 @@ def test_twittrapi_batch_filters_and_maps(monkeypatch):
     assert it.author == "@OpenAI"
     assert it.content_text == "New model released"
     assert it.metrics == {"likes": 10, "retweets": 2, "replies": 1}
+    assert it.images == ["https://pbs.twimg.com/media/bench.png", "https://pbs.twimg.com/media/poster.jpg"]
     assert it.extra["expanded_urls"] == ["https://openai.com/blog"]
 
 

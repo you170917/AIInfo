@@ -510,6 +510,103 @@ def test_github_releases_adapter_latest_and_dedupe():
     assert second.items == []
 
 
+def test_rss_adapter_extracts_images_from_media_and_content():
+    feed = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel><title>AI Feed</title>
+  <item>
+    <title>Benchmark deep dive</title>
+    <link>https://example.com/news/benchmark</link>
+    <guid>bench-1</guid>
+    <pubDate>Mon, 14 Dec 2026 18:00:00 GMT</pubDate>
+    <description>Short summary</description>
+    <media:content url="https://cdn.example.com/media-chart.jpg" type="image/jpeg" />
+    <media:thumbnail url="https://cdn.example.com/thumb.png" />
+    <content:encoded><![CDATA[<p>Body text</p><img src="/inline/benchmark.png" alt="bench"><img src="https://example.com/logo.png">]]></content:encoded>
+  </item>
+</channel></rss>"""
+
+    def handler(request):
+        return httpx.Response(200, content=feed.encode("utf-8"))
+
+    src = SourceConfig(id="aifeed", name="AI Feed", type="rss", url="https://example.com/feed.xml")
+    result = RssAdapter().fetch(src, SourceState(source_id="aifeed"), make_ctx(handler))
+    assert result.errors == []
+    assert result.items[0].images == [
+        "https://cdn.example.com/media-chart.jpg",
+        "https://cdn.example.com/thumb.png",
+        "https://example.com/inline/benchmark.png",
+    ]
+
+
+def test_html_adapter_extracts_og_and_inline_images():
+    html = """<html><head>
+      <meta property="og:image" content="https://cdn.example.com/cover.jpg">
+      <meta property="og:title" content="Benchmark Report">
+    </head><body>
+      <h1>Benchmark Report</h1>
+      <article><p>Evaluation results across models.</p>
+        <img src="https://cdn.example.com/score-chart.png" alt="scores">
+        <img src="https://cdn.example.com/avatar.jpg">
+      </article>
+    </body></html>"""
+    src = SourceConfig(
+        id="blog",
+        name="Blog",
+        type="html",
+        url="https://example.com/news",
+        parser=HtmlParserConfig(base_url="https://example.com", content_selector="article"),
+    )
+    item = ADAPTERS["html"]._extract_detail(
+        src, src.parser, "https://example.com/news/benchmark", html, False
+    )
+    assert item is not None
+    assert item.images == [
+        "https://cdn.example.com/cover.jpg",
+        "https://cdn.example.com/score-chart.png",
+    ]
+
+
+def test_json_api_adapter_seen_ids_and_images():
+    payload = {
+        "data": {
+            "list": [
+                {
+                    "id": 1,
+                    "ttl": "Benchmark post",
+                    "cont": '<p>Result</p><img src="/chart.png">',
+                    "img": "https://cdn.example.com/cover.webp",
+                    "date": "20261216",
+                }
+            ]
+        }
+    }
+    src = SourceConfig(
+        id="api",
+        name="API",
+        type="json_api",
+        url="https://example.com/api/list",
+        options={
+            "items_path": "data.list",
+            "title_path": "ttl",
+            "content_path": "cont",
+            "date_path": "date",
+            "id_path": "id",
+            "image_path": "img",
+            "url_template": "https://example.com/post/{id}",
+        },
+    )
+    ctx = make_ctx(lambda r: httpx.Response(200, json=payload))
+    first = ADAPTERS["json_api"].fetch(src, SourceState(source_id="api"), ctx)
+    assert len(first.items) == 1
+    assert first.items[0].images == [
+        "https://cdn.example.com/cover.webp",
+        "https://example.com/chart.png",
+    ]
+    second = ADAPTERS["json_api"].fetch(src, first.state, ctx)
+    assert second.items == []
+
+
 def test_parse_datetime_day_month_year():
     from pipeline.adapters.base import parse_datetime
 

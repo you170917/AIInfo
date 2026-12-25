@@ -140,6 +140,21 @@ def test_project_sources_yaml_is_valid():
         "x_ultralytics",
         "x_roboflow",
         "x_allen_ai",
+        "siliconangle_ai",
+        "aws_ml_blog",
+        "infoq_ai",
+        "databricks_blog",
+        "tldr_ai",
+        "cloudflare_ai",
+        "amazon_science",
+        "x_artificial_anlys",
+        "x_swyx",
+        "x_minchoi",
+        "x_simonw",
+        "x_akhaliq",
+        "x_huggingface",
+        "x_arankomatsuzaki",
+        "x_jasonwei",
     ):
         assert expected in ids
 

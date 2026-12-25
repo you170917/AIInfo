@@ -19,6 +19,8 @@
   const drawer = document.getElementById("drawer");
   const backdrop = document.getElementById("drawer-backdrop");
   const toastEl = document.getElementById("toast");
+  const lightbox = document.getElementById("lightbox");
+  const lightboxImg = document.getElementById("lightbox-img");
 
   // ------------------------------------------------------------------ icons
   const ICONS = {
@@ -57,6 +59,30 @@
   }
   function escRegExp(s) {
     return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+  function safeImageUrl(url) {
+    const value = String(url || "").trim();
+    return /^https?:\/\//i.test(value) ? value : "";
+  }
+  function openLightbox(url) {
+    if (!lightbox || !lightboxImg) return;
+    const safe = safeImageUrl(url);
+    if (!safe) return;
+    lightboxImg.src = safe;
+    lightbox.hidden = false;
+    requestAnimationFrame(() => lightbox.classList.add("open"));
+    document.body.style.overflow = "hidden";
+  }
+  function closeLightbox() {
+    if (!lightbox || !lightboxImg) return;
+    lightbox.classList.remove("open");
+    document.body.style.overflow = "";
+    setTimeout(() => {
+      if (!lightbox.classList.contains("open")) {
+        lightbox.hidden = true;
+        lightboxImg.removeAttribute("src");
+      }
+    }, 180);
   }
   function parseTime(iso) {
     if (!iso) return null;
@@ -469,6 +495,7 @@
   }
 
   function showFeed({ restore = false } = {}) {
+    closeLightbox();
     state.route = "feed";
     document.body.classList.remove("detail-mode");
     document.title = "AI Daily";
@@ -498,6 +525,19 @@
     const fav = state.favs.has(String(data.id));
     const body = data.detail || data.summary || "";
     const source = data.source || null;
+    const images = (Array.isArray(data.images) ? data.images : [])
+      .map(safeImageUrl)
+      .filter((url, index, arr) => url && arr.indexOf(url) === index)
+      .slice(0, 8);
+    const imagesHtml = images.length
+      ? `<div class="detail-images" aria-label="话题配图">${images
+          .map(
+            (url) => `<button type="button" class="detail-image-btn" data-full="${esc(url)}" aria-label="查看大图">
+              <img src="${esc(url)}" alt="话题配图" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+            </button>`
+          )
+          .join("")}</div>`
+      : "";
     const sourceHtml =
       source && source.url
         ? `<a class="source-card" href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">
@@ -518,12 +558,27 @@
             <button class="icon-btn" id="shareDetailBtn" aria-label="分享">${ICONS.share}</button>
           </div>
         </div>
+        ${imagesHtml}
         <div class="detail-body">${esc(body)}</div>
         ${sourceHtml}
       </article>
       <div class="detail-note">内容由 AI 摘要，版权归原作者所有</div>
       ${footerHtml()}
     </div>`;
+
+    document.querySelectorAll(".detail-image-btn").forEach((btn) => {
+      const img = btn.querySelector("img");
+      if (img) {
+        const dropImage = () => {
+          btn.remove();
+          const wrap = document.querySelector(".detail-images");
+          if (wrap && !wrap.children.length) wrap.remove();
+        };
+        img.addEventListener("error", dropImage);
+        if (img.complete && img.naturalWidth === 0) dropImage();
+      }
+      btn.addEventListener("click", () => openLightbox(btn.getAttribute("data-full")));
+    });
 
     const favBtn = document.getElementById("favBtn");
     if (favBtn) {
@@ -544,6 +599,7 @@
   }
 
   async function showTopic(id, { fromPop = false } = {}) {
+    closeLightbox();
     state.route = "topic";
     document.body.classList.add("detail-mode");
     renderTopbar("detail");
@@ -597,6 +653,15 @@
   }
 
   // ------------------------------------------------------------------ init
+  function initLightbox() {
+    if (!lightbox || !lightboxImg) return;
+    lightbox.addEventListener("click", (ev) => {
+      if (ev.target === lightbox) closeLightbox();
+    });
+    const closeBtn = document.getElementById("lightbox-close");
+    if (closeBtn) closeBtn.addEventListener("click", closeLightbox);
+  }
+
   function initDrawer() {
     const closeBtn = document.getElementById("drawer-close");
     if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
@@ -609,12 +674,16 @@
       }
     });
     document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape") closeDrawer();
+      if (ev.key === "Escape") {
+        closeDrawer();
+        closeLightbox();
+      }
     });
   }
 
   function init() {
     initDrawer();
+    initLightbox();
     window.addEventListener("popstate", () => {
       const m = location.pathname.match(/^\/topic\/([^/]+)\/?$/);
       if (m) {

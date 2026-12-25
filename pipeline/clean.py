@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from selectolax.lexbor import LexborHTMLParser
 
+from pipeline.images import normalize_images
 from pipeline.models import RawItem, utcnow
 
 # 信息发布时间统一按北京时间（UTC+8）入库与展示
@@ -199,12 +200,14 @@ def clean_item(item: RawItem) -> RawItem:
         published_at = to_beijing(item.published_at)
         time_estimated = item.time_estimated
     raw_id = item.raw_id or sha1(f"{item.source_id}:{item.external_id or canonical or title}")
+    images = normalize_images(item.images or [], base_url=item.url or canonical)
     return item.model_copy(
         update={
             "raw_id": raw_id,
             "canonical_url": canonical or item.url,
             "title": title,
             "content_text": content,
+            "images": images,
             "language": language,
             "published_at": published_at,
             "fetched_at": fetched_at,

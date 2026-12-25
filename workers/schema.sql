@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS items (
   heat INTEGER NOT NULL DEFAULT 0,
   simhash TEXT,
   metrics_json TEXT NOT NULL DEFAULT '{}',
+  images_json TEXT NOT NULL DEFAULT '[]',
   summary_status TEXT NOT NULL DEFAULT 'ok',
   quality_flags_json TEXT NOT NULL DEFAULT '[]',
   raw_title TEXT,

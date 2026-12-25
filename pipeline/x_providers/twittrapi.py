@@ -16,6 +16,7 @@ import time
 from typing import TYPE_CHECKING
 
 from pipeline.adapters.base import parse_datetime
+from pipeline.images import normalize_images
 from pipeline.models import RawItem, utcnow
 from pipeline.x_providers import XProvider
 
@@ -170,6 +171,26 @@ class TwittrApiProvider(XProvider):
                 username = str(author.get("username") or src.handle or "")
                 url = str(t.get("url") or f"https://x.com/{username}/status/{tweet_id}")
                 expanded = [str(u) for u in (t.get("urls") or []) if isinstance(u, str) and u]
+                image_urls: list[str] = []
+                for media in t.get("media") or []:
+                    if not isinstance(media, dict):
+                        continue
+                    mtype = str(media.get("type") or "").lower()
+                    if mtype == "photo":
+                        if media.get("url"):
+                            image_urls.append(str(media["url"]))
+                    elif media.get("previewUrl"):
+                        image_urls.append(str(media["previewUrl"]))
+                article = t.get("article")
+                if isinstance(article, dict) and article.get("coverImageUrl"):
+                    image_urls.append(str(article["coverImageUrl"]))
+                quoted = t.get("quoted")
+                if isinstance(quoted, dict):
+                    for media in quoted.get("media") or []:
+                        if isinstance(media, dict):
+                            u = media.get("url") if str(media.get("type") or "").lower() == "photo" else media.get("previewUrl")
+                            if u:
+                                image_urls.append(str(u))
                 items.append(
                     RawItem(
                         source_id=src.id,
@@ -181,6 +202,7 @@ class TwittrApiProvider(XProvider):
                         published_at=created,
                         fetched_at=utcnow(),
                         content_text=text,
+                        images=normalize_images(image_urls, base_url=url),
                         metrics={
                             "likes": int(counts.get("likes") or 0),
                             "retweets": int(counts.get("retweets") or 0),

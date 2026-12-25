@@ -252,3 +252,24 @@ def test_enrich_hn_fetches_discussion_comments():
     assert "token costs grew fast" in out.content_text
     assert "ambiguous requirements" in out.content_text
     assert "{" not in out.content_text
+
+
+def test_enrich_generic_article_attaches_images():
+    html = """<html><head><meta property="og:image" content="https://cdn.example.com/cover.png"></head>
+    <body><article><h1>Benchmark</h1>
+    <p>Today the company released its newest model with 128k context window and improved reasoning capabilities across benchmarks.</p>
+    <p>The model is available via API starting today, with pricing reduced by 40 percent compared to the previous generation and open weights on Hugging Face.</p>
+    <img src="https://cdn.example.com/benchmark-chart.png">
+    </article></body></html>"""
+
+    def handler(request):
+        return httpx.Response(200, text=html, headers={"content-type": "text/html"})
+
+    item = make_item(images=["https://cdn.example.com/feed-cover.jpg"])
+    out = enrich_item(item, make_ctx(handler), PipelineConfig(enrichment=EnrichmentConfig()))
+    assert out.extra.get("fulltext_fetched") is True
+    assert out.images == [
+        "https://cdn.example.com/feed-cover.jpg",
+        "https://cdn.example.com/cover.png",
+        "https://cdn.example.com/benchmark-chart.png",
+    ]

@@ -8,6 +8,7 @@ from urllib.parse import quote
 from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, request_with_retry
 from pipeline.clean import html_to_text
 from pipeline.config import SourceConfig
+from pipeline.images import extract_images_from_html, merge_images, normalize_images
 from pipeline.models import FetchResult, RawItem, SourceState, utcnow
 
 
@@ -132,9 +133,12 @@ class JsonApiAdapter(BaseAdapter):
         author_paths = opts.get("author_path")
         url_tpl = str(opts.get("url_template") or "")
         id_path = str(opts.get("id_path") or "")
+        image_paths = opts.get("image_path") or opts.get("image_paths")
 
         first_run = state.last_published_at is None
         cutoff = (state.last_published_at - timedelta(minutes=10)) if state.last_published_at else None
+        seen_ids: list[str] = list(state.extra.get("seen_ids") or [])
+        seen_set = set(seen_ids)
         items: list[RawItem] = []
         for raw in raw_items:
             if not isinstance(raw, dict):
@@ -161,8 +165,28 @@ class JsonApiAdapter(BaseAdapter):
             external_id = _to_text(_first_value(raw, id_path)) if id_path else url
             if not url:
                 url = f"{source.url}#{external_id or len(items)}"
+            if (external_id or url) in seen_set or url in seen_set:
+                continue
             if any(it.url == url for it in items):
                 continue
+            images: list[str] = []
+            if image_paths:
+                paths = [image_paths] if isinstance(image_paths, str) else list(image_paths)
+                direct: list[str] = []
+                for p in paths:
+                    val = _first_value(raw, p)
+                    if isinstance(val, list):
+                        direct.extend(str(v) for v in val if isinstance(v, (str, int, float)))
+                    elif isinstance(val, str) and val.strip():
+                        direct.append(val)
+                images.extend(normalize_images(direct, base_url=url))
+            html_values = content_val if isinstance(content_val, list) else [content_val]
+            for hv in html_values:
+                if isinstance(hv, str) and "<img" in hv.lower():
+                    images.extend(
+                        extract_images_from_html(hv, base_url=url, include_meta=False)
+                    )
+            images = merge_images(images)
             items.append(
                 RawItem(
                     source_id=source.id,
@@ -174,6 +198,7 @@ class JsonApiAdapter(BaseAdapter):
                     published_at=published,
                     fetched_at=utcnow(),
                     content_text=content or title,
+                    images=images,
                     is_backfill=first_run,
                 )
             )
@@ -183,6 +208,7 @@ class JsonApiAdapter(BaseAdapter):
 
         new_state = state.model_copy(deep=True)
         if items:
+            new_state.extra["seen_ids"] = (seen_ids + [it.external_id for it in items])[-500:]
             new_state.last_external_id = items[0].external_id
             published_times = [it.published_at for it in items if it.published_at]
             if published_times:

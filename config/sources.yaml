@@ -655,6 +655,77 @@ sources:
     tag_hint: "技术观点"
     max_items_per_run: 6
 
+  # ---------------- 高频 AI 媒体 / 官方工程博客（2026-12-25 新增） ----------------
+  - id: siliconangle_ai
+    name: "SiliconANGLE AI"
+    type: rss
+    url: "https://siliconangle.com/category/ai/feed/"
+    vendor: "SiliconANGLE"
+    tier: 2
+    tag_hint: "行业动态"
+    max_items_per_run: 8
+
+  - id: aws_ml_blog
+    name: "AWS Machine Learning Blog"
+    type: rss
+    url: "https://aws.amazon.com/blogs/machine-learning/feed/"
+    vendor: "AWS"
+    tier: 2
+    tag_hint: "技术观点"
+    max_items_per_run: 6
+    filter:
+      # 过滤 AWS Quick 等非 AI 产品运营文章，保留模型、Agent、Bedrock 等技术内容
+      include_title_regex: '\b(AI|agent|agents|agentic|LLM|model|models|Bedrock|SageMaker|Claude|Nova|RAG|guardrail|inference|training|generative|GenAI|MCP|multimodal|reasoning|evaluation|fine-tun|vector|embedding|prompt|ML)\b'
+
+  - id: infoq_ai
+    name: "InfoQ AI/ML"
+    type: rss
+    url: "https://feed.infoq.com/ai-ml-data-eng/"
+    vendor: "InfoQ"
+    tier: 2
+    tag_hint: "技术观点"
+    max_items_per_run: 4
+
+  - id: databricks_blog
+    name: "Databricks Blog"
+    type: rss
+    url: "https://www.databricks.com/feed"
+    vendor: "Databricks"
+    tier: 2
+    tag_hint: "技术观点"
+    max_items_per_run: 4
+    filter:
+      include_title_regex: '\b(AI|agent|agents|agentic|LLM|model|models|GenAI|RAG|inference|vector|embedding|ML|Mosaic|fine-tun|evaluation|reasoning|intelligence)\b'
+
+  - id: tldr_ai
+    name: "TLDR AI"
+    type: rss
+    url: "https://tldr.tech/api/rss/ai"
+    vendor: "TLDR AI"
+    tier: 2
+    tag_hint: "行业动态"
+    max_items_per_run: 3
+
+  - id: cloudflare_ai
+    name: "Cloudflare AI Blog"
+    type: rss
+    url: "https://blog.cloudflare.com/tag/ai/rss/"
+    vendor: "Cloudflare"
+    tier: 1
+    tag_hint: "技术观点"
+    max_items_per_run: 3
+
+  - id: amazon_science
+    name: "Amazon Science"
+    type: rss
+    url: "https://www.amazon.science/index.rss"
+    vendor: "Amazon Science"
+    tier: 2
+    tag_hint: "技术观点"
+    max_items_per_run: 4
+    filter:
+      include_title_regex: '\b(AI|ML|machine learning|LLM|model|models|neural|agent|inference|training|language|speech|vision|robotics|reasoning|benchmark|dataset|transformer|generative|agentic|multimodal)\b'
+
   # ---------------- 视觉 / 语音 / 小模型 / 行业应用（T1 / T2） ----------------
   # 覆盖大模型之外的典型 AI 方向：传统 CV（检测/分割/OCR/姿态/工业质检/医疗影像）、
   # 语音识别、端侧小模型、机器人、时间序列与表格小模型；均做标题/正文过滤控制噪音
@@ -1391,6 +1462,105 @@ sources:
     tier: 1
     enabled: true
 
+  # ---------------- 高频 AI 研究 / 工程 / 工具 X 账号（2026-12-25 新增） ----------------
+  # 24h 实测发帖量：ArtificialAnlys 12、swyx 8、minchoi 7、simonw 4、_akhaliq 3、
+  # huggingface 3、arankomatsuzaki 3；8 个账号启用后共 28 个 X 源，每小时 2 个批量请求。
+  - id: x_artificial_anlys
+    name: "Artificial Analysis (@ArtificialAnlys)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "ArtificialAnlys"
+    options: { user_id: "1743487864934162432" }
+    vendor: "Artificial Analysis"
+    tier: 1
+    tag_hint: "技术观点"
+    enabled: true
+    max_items_per_run: 20
+
+  - id: x_swyx
+    name: "swyx (@swyx)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "swyx"
+    options: { user_id: "33521530" }
+    vendor: "swyx"
+    tier: 1
+    tag_hint: "技术观点"
+    enabled: true
+    max_items_per_run: 20
+
+  - id: x_minchoi
+    name: "Min Choi (@minchoi)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "minchoi"
+    options: { user_id: "23113993" }
+    vendor: "Min Choi"
+    tier: 2
+    tag_hint: "行业动态"
+    enabled: true
+    max_items_per_run: 20
+
+  - id: x_simonw
+    name: "Simon Willison (@simonw)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "simonw"
+    options: { user_id: "12497" }
+    vendor: "Simon Willison"
+    tier: 1
+    tag_hint: "技术观点"
+    enabled: true
+    max_items_per_run: 20
+
+  - id: x_akhaliq
+    name: "AK (@_akhaliq)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "_akhaliq"
+    options: { user_id: "2465283662" }
+    vendor: "AK"
+    tier: 1
+    tag_hint: "开源项目"
+    enabled: true
+    max_items_per_run: 20
+
+  - id: x_huggingface
+    name: "Hugging Face (@huggingface)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "huggingface"
+    options: { user_id: "778764142412984320" }
+    vendor: "Hugging Face"
+    tier: 1
+    tag_hint: "开源项目"
+    enabled: true
+    max_items_per_run: 20
+
+  - id: x_arankomatsuzaki
+    name: "Aran Komatsuzaki (@arankomatsuzaki)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "arankomatsuzaki"
+    options: { user_id: "794433401591693312" }
+    vendor: "Aran Komatsuzaki"
+    tier: 1
+    tag_hint: "技术观点"
+    enabled: true
+    max_items_per_run: 20
+
+  - id: x_jasonwei
+    name: "Jason Wei (@_jasonwei)"
+    type: x_account
+    fetch_interval_min: 60
+    handle: "_jasonwei"
+    options: { user_id: "1319101874532978690" }
+    vendor: "Jason Wei"
+    tier: 1
+    tag_hint: "技术观点"
+    enabled: true
+    max_items_per_run: 20
+
   # ---------------- 社区榜单（T2 / T3） ----------------
   - id: hn_front
     name: "Hacker News Front Page"
@@ -1452,4 +1622,4 @@ sources:
     max_items_per_run: 10
     options:
       endpoint: daily_papers
-      limit: 20
+      limit: 30

@@ -16,7 +16,7 @@ import time
 from typing import TYPE_CHECKING
 
 from pipeline.adapters.base import parse_datetime
-from pipeline.images import normalize_images
+from pipeline.images import filter_relevant_images
 from pipeline.models import RawItem, utcnow
 from pipeline.x_providers import XProvider
 
@@ -171,26 +171,54 @@ class TwittrApiProvider(XProvider):
                 username = str(author.get("username") or src.handle or "")
                 url = str(t.get("url") or f"https://x.com/{username}/status/{tweet_id}")
                 expanded = [str(u) for u in (t.get("urls") or []) if isinstance(u, str) and u]
-                image_urls: list[str] = []
+                image_candidates: list[tuple[str, str]] = []
                 for media in t.get("media") or []:
                     if not isinstance(media, dict):
                         continue
                     mtype = str(media.get("type") or "").lower()
+                    u = ""
                     if mtype == "photo":
-                        if media.get("url"):
-                            image_urls.append(str(media["url"]))
-                    elif media.get("previewUrl"):
-                        image_urls.append(str(media["previewUrl"]))
+                        u = str(media.get("url") or "")
+                    else:
+                        u = str(media.get("previewUrl") or "")
+                    if u:
+                        alt = str(media.get("altText") or "")
+                        image_candidates.append((u, f"{text} {alt}"))
                 article = t.get("article")
                 if isinstance(article, dict) and article.get("coverImageUrl"):
-                    image_urls.append(str(article["coverImageUrl"]))
+                    image_candidates.append(
+                        (
+                            str(article["coverImageUrl"]),
+                            f"{text} {article.get('title') or ''} {article.get('previewText') or ''}",
+                        )
+                    )
                 quoted = t.get("quoted")
                 if isinstance(quoted, dict):
+                    quoted_text = str(quoted.get("text") or "")
                     for media in quoted.get("media") or []:
                         if isinstance(media, dict):
-                            u = media.get("url") if str(media.get("type") or "").lower() == "photo" else media.get("previewUrl")
+                            u = (
+                                media.get("url")
+                                if str(media.get("type") or "").lower() == "photo"
+                                else media.get("previewUrl")
+                            )
                             if u:
-                                image_urls.append(str(u))
+                                alt = str(media.get("altText") or "")
+                                image_candidates.append((str(u), f"{text} {quoted_text} {alt}"))
+                opts = src.options or {}
+                policy = str(opts.get("image_policy") or "ai")
+                allow_release = (
+                    policy.lower() == "always"
+                    or bool(opts.get("release_images"))
+                    or int(src.tier if src.tier is not None else 2) == 0
+                )
+                images = filter_relevant_images(
+                    image_candidates,
+                    item_text=text,
+                    policy=policy,
+                    allow_visual=False,
+                    allow_release=allow_release,
+                )
                 items.append(
                     RawItem(
                         source_id=src.id,
@@ -202,7 +230,7 @@ class TwittrApiProvider(XProvider):
                         published_at=created,
                         fetched_at=utcnow(),
                         content_text=text,
-                        images=normalize_images(image_urls, base_url=url),
+                        images=images,
                         metrics={
                             "likes": int(counts.get("likes") or 0),
                             "retweets": int(counts.get("retweets") or 0),

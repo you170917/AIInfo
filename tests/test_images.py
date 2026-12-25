@@ -1,6 +1,8 @@
 from pipeline.images import (
+    extract_image_candidates_from_html,
     extract_images_from_html,
     extract_markdown_images,
+    filter_relevant_images,
     normalize_images,
 )
 
@@ -68,3 +70,84 @@ def test_extract_markdown_images_skips_badges():
         "https://github.com/acme/x/raw/HEAD/docs/bench.png",
         "https://cdn.example.com/demo.gif",
     ]
+
+
+def test_filter_relevant_images_keeps_eval_release_and_ai_diagrams():
+    candidates = [
+        ("https://cdn.example.com/benchmark-chart.png", ""),
+        ("https://cdn.example.com/chart.png", "Figure 1: benchmark and leaderboard comparison across models"),
+        ("https://cdn.example.com/release.png", "Introducing Qwen 4, our new open model"),
+        ("https://cdn.example.com/arch.png", "Model architecture diagram for the agent pipeline"),
+        ("https://cdn.example.com/cover.jpg", ""),
+        ("https://cdn.example.com/office.png", "Our team photo in the office"),
+        ("https://cdn.example.com/logo.png", "Model benchmark logo"),
+    ]
+    out = filter_relevant_images(candidates, item_text="Qwen 4 LLM release with benchmark evaluation")
+    assert out == [
+        "https://cdn.example.com/benchmark-chart.png",
+        "https://cdn.example.com/chart.png",
+        "https://cdn.example.com/release.png",
+        "https://cdn.example.com/arch.png",
+    ]
+
+
+def test_filter_relevant_images_x_tweet_promo_is_dropped_but_model_scores_kept():
+    promo_text = (
+        "everyone is doing intro posts so i am trying to announce our handle change to @AIE "
+        "current tracks: outcome engines, Evals, System One models, Sovereign AI"
+    )
+    promo = [("https://pbs.twimg.com/media/promo.jpg", promo_text)]
+    assert (
+        filter_relevant_images(
+            promo, item_text=promo_text, policy="ai", allow_visual=False
+        )
+        == []
+    )
+    score_text = "Alibaba's Qwen Audio 3.1 Realtime Flash scores 84.7 on the Speech leaderboard"
+    score = [("https://pbs.twimg.com/media/chart.jpg", score_text)]
+    assert filter_relevant_images(
+        score, item_text=score_text, policy="ai", allow_visual=False
+    ) == ["https://pbs.twimg.com/media/chart.jpg"]
+    release_text = "Introducing Qwen 4, our new open model"
+    release = [("https://pbs.twimg.com/media/release.jpg", release_text)]
+    assert filter_relevant_images(
+        release, item_text=release_text, policy="ai", allow_visual=False
+    ) == ["https://pbs.twimg.com/media/release.jpg"]
+    # 非官方账号关闭 release 分支后，普通产品功能里的 launch 不应保留图片
+    feature_text = "Available on Claude Pro plans. Each project keeps its own repositories. Website launch project."
+    feature = [("https://pbs.twimg.com/media/feature.jpg", feature_text)]
+    assert (
+        filter_relevant_images(
+            feature,
+            item_text=feature_text,
+            policy="ai",
+            allow_visual=False,
+            allow_release=False,
+        )
+        == []
+    )
+
+
+def test_filter_relevant_images_policy_always_and_off():
+    candidates = [
+        ("https://cdn.example.com/chart-1.png", "Qwen 4 benchmark scores"),
+        ("https://cdn.example.com/chart-2.png", ""),
+    ]
+    assert filter_relevant_images(candidates, item_text="DeepSeek V4 evaluation", policy="always") == [
+        "https://cdn.example.com/chart-1.png",
+        "https://cdn.example.com/chart-2.png",
+    ]
+    assert filter_relevant_images(candidates, item_text="DeepSeek V4 evaluation", policy="off") == []
+
+
+def test_html_context_extraction_and_relevance_filter():
+    html = """<html><body><article>
+      <p>新模型 Qwen 4 发布，下面是评分对比。</p>
+      <figure><img src="/img/compare.png" alt="模型评分对比"><figcaption>Qwen 4 vs GPT-5 benchmark scores</figcaption></figure>
+      <p>发布会现场照片</p><img src="/img/event.png" alt="发布会现场">
+    </article></body></html>"""
+    candidates = extract_image_candidates_from_html(html, base_url="https://example.com/news/qwen4")
+    assert candidates[0][0] == "https://example.com/img/compare.png"
+    assert "benchmark scores" in candidates[0][1]
+    out = filter_relevant_images(candidates, item_text="Qwen 4 大模型发布与评测")
+    assert out == ["https://example.com/img/compare.png"]

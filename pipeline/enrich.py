@@ -20,7 +20,12 @@ from selectolax.lexbor import LexborHTMLParser
 from pipeline.adapters.base import RunContext, request_with_retry
 from pipeline.clean import detect_language, strip_embedded_html, truncate_content
 from pipeline.config import PipelineConfig
-from pipeline.images import extract_images_from_html, extract_markdown_images, merge_images
+from pipeline.images import (
+    extract_image_candidates_from_html,
+    extract_image_candidates_from_markdown,
+    filter_relevant_images,
+    merge_images,
+)
 from pipeline.models import RawItem
 
 REMOVE_SELECTORS = "script, style, noscript, svg, iframe, nav, footer, header, aside, form"
@@ -242,7 +247,7 @@ def _fetch_hf_readme(item: RawItem, ctx: RunContext, timeout: float, max_chars: 
     return ""
 
 
-def _fetch_generic(item: RawItem, ctx: RunContext, timeout: float, max_chars: int) -> tuple[str, list[str]]:
+def _fetch_generic(item: RawItem, ctx: RunContext, timeout: float, max_chars: int) -> tuple[str, list[tuple[str, str]]]:
     url = item.url
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
@@ -259,9 +264,9 @@ def _fetch_generic(item: RawItem, ctx: RunContext, timeout: float, max_chars: in
     if ctype and not any(t in ctype for t in ("html", "xml", "text/plain")):
         return "", []
     if "text/plain" in ctype:
-        return resp.text, extract_markdown_images(resp.text, base_url=url, limit=6)
-    return extract_article_text(resp.text, max_chars=max_chars), extract_images_from_html(
-        resp.text, base_url=url, limit=6
+        return resp.text, extract_image_candidates_from_markdown(resp.text, base_url=url)
+    return extract_article_text(resp.text, max_chars=max_chars), extract_image_candidates_from_html(
+        resp.text, base_url=url
     )
 
 
@@ -277,7 +282,7 @@ def enrich_item(item: RawItem, ctx: RunContext, cfg: PipelineConfig) -> RawItem:
     timeout = float(e.timeout_sec)
     text = ""
     kind = ""
-    images: list[str] = []
+    image_candidates: list[tuple[str, str]] = []
     try:
         if item.source_type == "hn":
             text = _fetch_hn_discussion(item, ctx, timeout, e.max_chars)
@@ -287,8 +292,8 @@ def enrich_item(item: RawItem, ctx: RunContext, cfg: PipelineConfig) -> RawItem:
             kind = "github_readme"
             full_name = _github_full_name(item)
             if text and full_name:
-                images = extract_markdown_images(
-                    text, base_url=f"https://github.com/{full_name}/raw/HEAD/", limit=4
+                image_candidates = extract_image_candidates_from_markdown(
+                    text, base_url=f"https://github.com/{full_name}/raw/HEAD/"
                 )
         elif (
             item.source_type == "huggingface"
@@ -300,15 +305,22 @@ def enrich_item(item: RawItem, ctx: RunContext, cfg: PipelineConfig) -> RawItem:
             mid = (item.external_id or "").strip().strip("/")
             if text and mid:
                 base = (os.environ.get("HF_ENDPOINT") or "https://huggingface.co").rstrip("/")
-                images = extract_markdown_images(text, base_url=f"{base}/{mid}/resolve/main/", limit=4)
+                image_candidates = extract_image_candidates_from_markdown(
+                    text, base_url=f"{base}/{mid}/resolve/main/"
+                )
         else:
-            text, images = _fetch_generic(item, ctx, timeout, e.max_chars)
+            text, image_candidates = _fetch_generic(item, ctx, timeout, e.max_chars)
             kind = "article"
     except Exception:
         text = ""
-        images = []
+        image_candidates = []
 
     if text and len(text) >= 120:
+        images = filter_relevant_images(
+            image_candidates,
+            item_text=f"{item.title}\n{text[:1200]}",
+            policy="ai",
+        )
         return _accept(item, text, kind, e.max_chars, images=images)
     return _set_attempted(item, fetched=False)
 

@@ -8,7 +8,7 @@
 - 仓库：https://github.com/you170917/AIInfo （公开）
 - **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每 10 分钟触发（网站源 10 分钟增量、X 源 60 分钟增量）+ TwittrAPI X 数据源；
 - **M3**：`/api/news`、`/api/news/:id`、`/api/tags` + Web/H5 前端（`web/`，悬浮卡片流 + 话题详情页，不展示标签与话题追踪），部署到 Cloudflare Pages；
-- **内容**：卡片摘要 `summary_zh`（2-4 句 100-160 字）+ 话题正文 `detail_zh`（4-8 句 250-500 字）+ 高亮词 `highlights` + 详情页配图 `images`（RSS/HTML/JSON API/X/正文补全抽取，最多 8 张，点击查看大图）；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
+- **内容**：卡片摘要 `summary_zh`（2-4 句 100-160 字）+ 话题正文 `detail_zh`（4-8 句 250-500 字）+ 高亮词 `highlights` + 详情页配图 `images`（优先保留大模型能力评测、评分对比、榜单排名、性能/成本对比与模型发布评分图，以及 AI 架构/流程图；最多 8 张，点击查看大图）；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
 
 ## 管线运行模式
 
@@ -23,7 +23,7 @@ python -m pipeline sources validate      # 校验 sources/tags/pipeline 配置
 python -m pipeline run                   # 本地无 Worker 配置时自动 dry-run
 python -m pipeline run --only hf_papers --dry-run --limit 5
 python -m pipeline run --ignore-interval # 忽略 fetch_interval_min 强制抓所有启用源
-python -m pytest -q                      # 115 个离线单测
+python -m pytest -q                      # 119 个离线单测
 ```
 
 `.env` 常用变量（参考 `.env.example`）：`DEEPSEEK_API_KEY`、`BASE_URL_OPENAI`、`MODEL`、`SOCIALDATA_API_KEY`、`WORKER_BASE_URL`、`INTERNAL_TOKEN`。本地访问 HuggingFace 慢时可设 `HF_ENDPOINT=https://hf-mirror.com`。
@@ -109,7 +109,7 @@ python -m pipeline sources remove  x_karpathy
 - **机器学习 / 深度学习研究与行业媒体**（2026-12-24）：BAIR Blog、MIT News AI、Google Research Blog、The Decoder、Ars Technica AI、MarkTechPost、KDnuggets、MachineLearningMastery；研究/媒体源均配置标题关键词白名单或排除列表降噪；
 - **高频 AI 媒体 / 官方工程博客**（2026-12-25）：SiliconANGLE AI、AWS Machine Learning Blog、InfoQ AI/ML、Databricks Blog、TLDR AI、Cloudflare AI Blog、Amazon Science；AWS/Databricks/Amazon Science 用标题白名单保留模型、Agent、Bedrock 等技术内容；
 - **高频 AI 研究 / 工程 / 工具 X 账号**（2026-12-25）：ArtificialAnlys、swyx、minchoi、simonw、_akhaliq、huggingface、arankomatsuzaki、_jasonwei（24h 实测发帖量 3-12 条）；HF Daily Papers 单日抓取上限 20→30；修复 `json_api` 适配器按 `seen_ids` 去重，避免每轮重复返回旧内容；
-- **详情页配图**（2026-12-25）：新增 `pipeline/images.py`，从 RSS/HTML/JSON API/X/正文补全抽取并清洗图片（过滤头像/logo/badge/SVG/统计像素），写入 D1 `items.images_json`，`/api/news/:id` 返回 `images`，Web 详情页支持配图画廊与大图查看；线上需执行 `workers/migrations/20261225_add_item_images.sql`。
+- **详情页配图**（2026-12-25）：新增 `pipeline/images.py`，从 RSS/HTML/JSON API/X/正文补全抽取并清洗图片（过滤头像/logo/badge/SVG/统计像素/广告横幅/相关推荐图），再按局部上下文（alt/figcaption/相邻文字/文件名/推文正文）做相关性筛选：优先保留评测、评分对比、榜单排名、性能指标、新模型发布评分图与 AI 架构/流程图；`x_artificial_anlys` 作为纯评测账号使用 `image_policy: always`；写入 D1 `items.images_json`，`/api/news/:id` 返回 `images`，Web 详情页支持配图画廊与大图查看；线上需执行 `workers/migrations/20261225_add_item_images.sql`。
 
 抓取频率：`defaults.fetch_interval_min: 10`（所有网站/API 源 10 分钟增量），每个 X 源显式 `fetch_interval_min: 60`（每小时一次；28 个启用账号分 2 个批量请求，单轮上限 3）；全部网站/API 源统一 10 分钟增量。
 定时任务：GitHub Actions `cron: "*/10 * * * *"`；Worker Cron `"5-59/10 * * * *"` 错峰兜底（每 10 分钟检查，9 分钟内无运行则由 `GITHUB_DISPATCH_TOKEN` 触发 `workflow_dispatch`）。
@@ -140,7 +140,7 @@ pipeline/
 workers/           Cloudflare Worker（src/index.js）+ D1 schema + wrangler.toml
 web/               Cloudflare Pages 前端（index.html / styles.css / app.js / config.js / _redirects）
 .github/workflows/ pipeline.yml（每小时管线）+ ci.yml（测试）
-tests/             115 个离线单测
+tests/             119 个离线单测
 output/            本地产物（已忽略）
 ```
 

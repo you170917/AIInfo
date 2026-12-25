@@ -1479,7 +1479,7 @@ sources:
     type: x_account
     fetch_interval_min: 60
     handle: "ArtificialAnlys"
-    options: { user_id: "1743487864934162432" }
+    options: { user_id: "1743487864934162432", image_policy: always }
     vendor: "Artificial Analysis"
     tier: 1
     tag_hint: "技术观点"

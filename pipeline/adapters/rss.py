@@ -9,7 +9,7 @@ import feedparser
 from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, request_with_retry
 from pipeline.clean import html_to_text
 from pipeline.config import SourceConfig
-from pipeline.images import extract_images_from_entry, filter_images_by_regex
+from pipeline.images import extract_image_candidates_from_entry, filter_images_by_regex, filter_relevant_images
 from pipeline.models import FetchResult, RawItem, SourceState, utcnow
 
 
@@ -120,8 +120,15 @@ class RssAdapter(BaseAdapter):
             images: list[str] = []
             if (source.options or {}).get("extract_images", True):
                 flt = source.filter or {}
+                opts = source.options or {}
+                candidates = extract_image_candidates_from_entry(entry, base_url=link)
+                selected = filter_relevant_images(
+                    candidates,
+                    item_text=f"{title}\n{html_to_text(raw_content)[:1200]}",
+                    policy=str(opts.get("image_policy") or "ai"),
+                )
                 images = filter_images_by_regex(
-                    extract_images_from_entry(entry, base_url=link),
+                    selected,
                     include_regex=flt.get("include_image_regex"),
                     exclude_regex=flt.get("exclude_image_regex"),
                 )

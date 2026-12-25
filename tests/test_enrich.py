@@ -270,6 +270,5 @@ def test_enrich_generic_article_attaches_images():
     assert out.extra.get("fulltext_fetched") is True
     assert out.images == [
         "https://cdn.example.com/feed-cover.jpg",
-        "https://cdn.example.com/cover.png",
         "https://cdn.example.com/benchmark-chart.png",
     ]

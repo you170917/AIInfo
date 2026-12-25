@@ -8,7 +8,12 @@ from urllib.parse import quote
 from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, request_with_retry
 from pipeline.clean import html_to_text
 from pipeline.config import SourceConfig
-from pipeline.images import extract_images_from_html, filter_images_by_regex, merge_images, normalize_images
+from pipeline.images import (
+    extract_image_candidates_from_html,
+    filter_images_by_regex,
+    filter_relevant_images,
+    normalize_image_url,
+)
 from pipeline.models import FetchResult, RawItem, SourceState, utcnow
 
 
@@ -170,6 +175,7 @@ class JsonApiAdapter(BaseAdapter):
             if any(it.url == url for it in items):
                 continue
             images: list[str] = []
+            image_candidates: list[tuple[str, str]] = []
             if image_paths:
                 paths = [image_paths] if isinstance(image_paths, str) else list(image_paths)
                 direct: list[str] = []
@@ -179,16 +185,24 @@ class JsonApiAdapter(BaseAdapter):
                         direct.extend(str(v) for v in val if isinstance(v, (str, int, float)))
                     elif isinstance(val, str) and val.strip():
                         direct.append(val)
-                images.extend(normalize_images(direct, base_url=url))
+                for u in direct:
+                    image_candidates.append((normalize_image_url(u, base_url=url), title))
             html_values = content_val if isinstance(content_val, list) else [content_val]
             for hv in html_values:
                 if isinstance(hv, str) and "<img" in hv.lower():
-                    images.extend(
-                        extract_images_from_html(hv, base_url=url, include_meta=False)
+                    image_candidates.extend(
+                        extract_image_candidates_from_html(hv, base_url=url, include_meta=False)
                     )
             flt = source.filter or {}
+            opts = source.options or {}
+            if (opts.get("extract_images", True)):
+                images = filter_relevant_images(
+                    image_candidates,
+                    item_text=f"{title}\n{content[:1200]}",
+                    policy=str(opts.get("image_policy") or "ai"),
+                )
             images = filter_images_by_regex(
-                merge_images(images),
+                images,
                 include_regex=flt.get("include_image_regex"),
                 exclude_regex=flt.get("exclude_image_regex"),
             )

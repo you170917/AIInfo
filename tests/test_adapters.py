@@ -515,14 +515,14 @@ def test_rss_adapter_extracts_images_from_media_and_content():
 <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
 <channel><title>AI Feed</title>
   <item>
-    <title>Benchmark deep dive</title>
+    <title>LLM Benchmark deep dive</title>
     <link>https://example.com/news/benchmark</link>
     <guid>bench-1</guid>
     <pubDate>Mon, 14 Dec 2026 18:00:00 GMT</pubDate>
     <description>Short summary</description>
     <media:content url="https://cdn.example.com/media-chart.jpg" type="image/jpeg" />
     <media:thumbnail url="https://cdn.example.com/thumb.png" />
-    <content:encoded><![CDATA[<p>Body text</p><img src="/inline/benchmark.png" alt="bench"><img src="https://example.com/logo.png">]]></content:encoded>
+    <content:encoded><![CDATA[<p>Model evaluation results</p><img src="/inline/benchmark.png" alt="benchmark"><img src="https://example.com/logo.png">]]></content:encoded>
   </item>
 </channel></rss>"""
 
@@ -562,14 +562,15 @@ def test_rss_adapter_extracts_images_from_media_and_content():
     assert no_images.items[0].images == []
 
 
-def test_html_adapter_extracts_og_and_inline_images():
+def test_html_adapter_extracts_relevant_eval_images_and_skips_cover():
     html = """<html><head>
       <meta property="og:image" content="https://cdn.example.com/cover.jpg">
-      <meta property="og:title" content="Benchmark Report">
+      <meta property="og:title" content="LLM Benchmark Report">
     </head><body>
-      <h1>Benchmark Report</h1>
+      <h1>LLM Benchmark Report</h1>
       <article><p>Evaluation results across models.</p>
-        <img src="https://cdn.example.com/score-chart.png" alt="scores">
+        <img src="https://cdn.example.com/score-chart.png" alt="Model benchmark scores">
+        <img src="https://cdn.example.com/office.png" alt="team photo">
         <img src="https://cdn.example.com/avatar.jpg">
       </article>
     </body></html>"""
@@ -584,10 +585,7 @@ def test_html_adapter_extracts_og_and_inline_images():
         src, src.parser, "https://example.com/news/benchmark", html, False
     )
     assert item is not None
-    assert item.images == [
-        "https://cdn.example.com/cover.jpg",
-        "https://cdn.example.com/score-chart.png",
-    ]
+    assert item.images == ["https://cdn.example.com/score-chart.png"]
 
 
 def test_json_api_adapter_seen_ids_and_images():
@@ -596,8 +594,8 @@ def test_json_api_adapter_seen_ids_and_images():
             "list": [
                 {
                     "id": 1,
-                    "ttl": "Benchmark post",
-                    "cont": '<p>Result</p><img src="/chart.png">',
+                    "ttl": "LLM Benchmark post",
+                    "cont": '<p>Model evaluation result</p><img src="/chart.png">',
                     "img": "https://cdn.example.com/cover.webp",
                     "date": "20261216",
                 }

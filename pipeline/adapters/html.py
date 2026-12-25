@@ -9,7 +9,11 @@ from selectolax.lexbor import LexborHTMLParser
 from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, request_with_retry
 from pipeline.clean import canonicalize_url, sha1
 from pipeline.config import HtmlParserConfig, SourceConfig
-from pipeline.images import extract_images_from_html, filter_images_by_regex, merge_images
+from pipeline.images import (
+    extract_image_candidates_from_html,
+    filter_images_by_regex,
+    filter_relevant_images,
+)
 from pipeline.models import FetchResult, RawItem, SourceState, utcnow
 
 
@@ -205,10 +209,16 @@ class HtmlAdapter(BaseAdapter):
                 )
 
             image_source = content_node if content_node is not None else node
-            images = extract_images_from_html(
+            image_candidates = extract_image_candidates_from_html(
                 _node_html(image_source), base_url=source.url or base_url, include_meta=False
             )
             flt = source.filter or {}
+            opts = source.options or {}
+            images = filter_relevant_images(
+                image_candidates,
+                item_text=f"{title}\n{content[:1200]}",
+                policy=str(opts.get("image_policy") or "ai"),
+            )
             images = filter_images_by_regex(
                 images,
                 include_regex=flt.get("include_image_regex"),
@@ -379,21 +389,21 @@ class HtmlAdapter(BaseAdapter):
             published_at = jsonld_dt
 
         content_text = ""
-        inline_images: list[str] = []
+        inline_candidates: list[tuple[str, str]] = []
         if parser.content_selector:
             node = tree.css_first(parser.content_selector)
             if node:
                 content_text = node.text(separator="\n", strip=True)
-                inline_images.extend(
-                    extract_images_from_html(_node_html(node), base_url=url, include_meta=False)
+                inline_candidates.extend(
+                    extract_image_candidates_from_html(_node_html(node), base_url=url, include_meta=False)
                 )
         if not content_text:
             for sel in ("article", "main"):
                 node = tree.css_first(sel)
                 if node and len(node.text(strip=True)) > 80:
                     content_text = node.text(separator="\n", strip=True)
-                    inline_images.extend(
-                        extract_images_from_html(_node_html(node), base_url=url, include_meta=False)
+                    inline_candidates.extend(
+                        extract_image_candidates_from_html(_node_html(node), base_url=url, include_meta=False)
                     )
                     break
         if not content_text:
@@ -425,12 +435,18 @@ class HtmlAdapter(BaseAdapter):
                 if m2:
                     published_at = parse_datetime(m2.group(1))
 
-        meta_images = extract_images_from_html(
+        meta_candidates = extract_image_candidates_from_html(
             html, base_url=url, include_meta=True, include_inline=False
         )
         flt = source.filter or {}
+        opts = source.options or {}
+        images = filter_relevant_images(
+            meta_candidates + inline_candidates,
+            item_text=f"{title}\n{content_text[:1200]}",
+            policy=str(opts.get("image_policy") or "ai"),
+        )
         images = filter_images_by_regex(
-            merge_images(meta_images, inline_images),
+            images,
             include_regex=flt.get("include_image_regex"),
             exclude_regex=flt.get("exclude_image_regex"),
         )

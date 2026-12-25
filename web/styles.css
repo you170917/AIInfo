@@ -211,47 +211,30 @@ body.detail-mode .topbar-inner { max-width: var(--detail-max); }
 .card:active { transform: scale(0.995); }
 .card:focus-visible { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
 
-/* 不使用 display:-webkit-box 做多行截断（部分移动端浏览器返回页面后会把它缩成 min-content 窄列）；
-   改用块级元素 + max-height 截断，超过行数时由 JS 加 .is-clamped 显示省略号 */
+/* 卡片标题/摘要保持最朴素的块级文本布局：由 JS 按字符数截断，
+   避免 -webkit-box / overflow 截断在部分移动端浏览器返回页面后把文本挤成窄列 */
 .card-title {
-  position: relative;
   display: block;
   width: 100%;
   max-width: 100%;
-  max-height: calc(1.55em * 2);
   margin: 0 0 12px;
   font-size: 19px;
   line-height: 1.55;
   font-weight: 700;
   letter-spacing: 0.1px;
-  overflow: hidden;
-  word-break: break-word;
-  overflow-wrap: anywhere;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .card-summary {
-  position: relative;
   display: block;
   width: 100%;
   max-width: 100%;
-  max-height: calc(1.75em * 4);
   margin: 0 0 16px;
   font-size: 15px;
   line-height: 1.75;
   color: var(--text-2);
-  overflow: hidden;
-  word-break: break-word;
-  overflow-wrap: anywhere;
-}
-.card-title.is-clamped::after,
-.card-summary.is-clamped::after {
-  content: "…";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  padding-left: 6px;
-  background: var(--card);
-  line-height: inherit;
-  color: inherit;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .card-meta {
   display: flex; align-items: center; justify-content: space-between;
@@ -509,8 +492,8 @@ body.detail-mode .topbar-inner { max-width: var(--detail-max); }
     margin-bottom: 16px;
     padding: 24px 26px 16px;
   }
-  .card-title { font-size: 21px; line-height: 1.5; max-height: calc(1.5em * 2); margin-bottom: 14px; }
-  .card-summary { font-size: 15.5px; line-height: 1.8; max-height: calc(1.8em * 4); }
+  .card-title { font-size: 21px; line-height: 1.5; margin-bottom: 14px; }
+  .card-summary { font-size: 15.5px; line-height: 1.8; }
   .card-meta { font-size: 13.5px; }
   .drawer { width: min(420px, 38vw); }
 

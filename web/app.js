@@ -338,12 +338,22 @@
       .join('<span class="meta-dot">·</span>')}</span>`;
   }
 
+  function clampChars(text, maxChars) {
+    const chars = Array.from(String(text || ""));
+    if (chars.length <= maxChars) return String(text || "");
+    return chars.slice(0, maxChars).join("") + "…";
+  }
+
   function cardHtml(item) {
     if (item.is_ad) return adCardHtml(item);
     const sources = mediaLinksHtml(item);
+    // 移动端约 2 行标题 / 4 行摘要；桌面端卡片更宽，保留更多文字
+    const wide = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 900px)").matches;
+    const title = clampChars(item.title, wide ? 64 : 34);
+    const summary = clampChars(item.summary, wide ? 200 : 92);
     return `<article class="card" data-id="${esc(item.id)}" tabindex="0" role="link" aria-label="${esc(item.title)}">
-      <h2 class="card-title">${esc(item.title)}</h2>
-      <p class="card-summary">${esc(item.summary)}</p>
+      <h2 class="card-title">${esc(title)}</h2>
+      <p class="card-summary">${esc(summary)}</p>
       <div class="card-meta">
         <div class="meta-left">
           <span>${esc(timeAgo(item.published_at))}</span>
@@ -352,13 +362,6 @@
         <button class="icon-btn share-btn" data-share="${esc(item.id)}" aria-label="分享">${ICONS.share}</button>
       </div>
     </article>`;
-  }
-
-  function applyCardClamps() {
-    document.querySelectorAll(".card-title, .card-summary").forEach((el) => {
-      el.classList.remove("is-clamped");
-      if (el.scrollHeight > el.clientHeight + 1) el.classList.add("is-clamped");
-    });
   }
 
   function renderFeedDom({ skeleton = false } = {}) {
@@ -382,7 +385,6 @@
     </div>${footerHtml()}`;
     bindFeedEvents();
     setupInfinite();
-    applyCardClamps();
   }
 
   function bindFeedEvents() {
@@ -540,7 +542,7 @@
     const imagesHtml = images.length
       ? `<div class="detail-images" aria-label="话题配图">${images
           .map(
-            (url) => `<button type="button" class="detail-image-btn" data-full="${esc(url)}" aria-label="双击查看大图" title="双击查看大图">
+            (url) => `<button type="button" class="detail-image-btn" data-full="${esc(url)}" aria-label="点击放大图片" title="点击放大图片">
               <img src="${esc(url)}" alt="话题配图" loading="lazy" decoding="async" referrerpolicy="no-referrer">
             </button>`
           )
@@ -574,8 +576,6 @@
       ${footerHtml()}
     </div>`;
 
-    let lastTapTime = 0;
-    let lastTapBtn = null;
     document.querySelectorAll(".detail-image-btn").forEach((btn) => {
       const img = btn.querySelector("img");
       if (img) {
@@ -587,23 +587,9 @@
         img.addEventListener("error", dropImage);
         if (img.complete && img.naturalWidth === 0) dropImage();
       }
-      const openThis = () => openLightbox(btn.getAttribute("data-full"));
-      btn.addEventListener("dblclick", (ev) => {
-        ev.preventDefault();
-        openThis();
-      });
-      // 兼容不派发 dblclick 的移动端浏览器：400ms 内连续两次点击/轻触视为双击
       btn.addEventListener("click", (ev) => {
         ev.preventDefault();
-        const now = Date.now();
-        if (lastTapBtn === btn && now - lastTapTime <= 400) {
-          lastTapTime = 0;
-          lastTapBtn = null;
-          openThis();
-        } else {
-          lastTapTime = now;
-          lastTapBtn = btn;
-        }
+        openLightbox(btn.getAttribute("data-full"));
       });
     });
 

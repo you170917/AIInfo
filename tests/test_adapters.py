@@ -538,6 +538,29 @@ def test_rss_adapter_extracts_images_from_media_and_content():
         "https://example.com/inline/benchmark.png",
     ]
 
+    filtered_src = SourceConfig(
+        id="aifeed",
+        name="AI Feed",
+        type="rss",
+        url="https://example.com/feed.xml",
+        filter={"exclude_image_regex": "thumb"},
+    )
+    filtered = RssAdapter().fetch(filtered_src, SourceState(source_id="aifeed"), make_ctx(handler))
+    assert filtered.items[0].images == [
+        "https://cdn.example.com/media-chart.jpg",
+        "https://example.com/inline/benchmark.png",
+    ]
+
+    no_images_src = SourceConfig(
+        id="aifeed",
+        name="AI Feed",
+        type="rss",
+        url="https://example.com/feed.xml",
+        options={"extract_images": False},
+    )
+    no_images = RssAdapter().fetch(no_images_src, SourceState(source_id="aifeed"), make_ctx(handler))
+    assert no_images.items[0].images == []
+
 
 def test_html_adapter_extracts_og_and_inline_images():
     html = """<html><head>

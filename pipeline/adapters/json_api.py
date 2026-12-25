@@ -8,7 +8,7 @@ from urllib.parse import quote
 from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, request_with_retry
 from pipeline.clean import html_to_text
 from pipeline.config import SourceConfig
-from pipeline.images import extract_images_from_html, merge_images, normalize_images
+from pipeline.images import extract_images_from_html, filter_images_by_regex, merge_images, normalize_images
 from pipeline.models import FetchResult, RawItem, SourceState, utcnow
 
 
@@ -186,7 +186,12 @@ class JsonApiAdapter(BaseAdapter):
                     images.extend(
                         extract_images_from_html(hv, base_url=url, include_meta=False)
                     )
-            images = merge_images(images)
+            flt = source.filter or {}
+            images = filter_images_by_regex(
+                merge_images(images),
+                include_regex=flt.get("include_image_regex"),
+                exclude_regex=flt.get("exclude_image_regex"),
+            )
             items.append(
                 RawItem(
                     source_id=source.id,

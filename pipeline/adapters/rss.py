@@ -9,7 +9,7 @@ import feedparser
 from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, request_with_retry
 from pipeline.clean import html_to_text
 from pipeline.config import SourceConfig
-from pipeline.images import extract_images_from_entry
+from pipeline.images import extract_images_from_entry, filter_images_by_regex
 from pipeline.models import FetchResult, RawItem, SourceState, utcnow
 
 
@@ -117,7 +117,14 @@ class RssAdapter(BaseAdapter):
             # 部分 feed 不返回 ETag/304；只靠发布时间窗口会把最新一条重复抓取，按 entry ID 记忆已抓条目
             if external_id in seen_set:
                 continue
-            images = extract_images_from_entry(entry, base_url=link)
+            images: list[str] = []
+            if (source.options or {}).get("extract_images", True):
+                flt = source.filter or {}
+                images = filter_images_by_regex(
+                    extract_images_from_entry(entry, base_url=link),
+                    include_regex=flt.get("include_image_regex"),
+                    exclude_regex=flt.get("exclude_image_regex"),
+                )
             items.append(
                 RawItem(
                     source_id=source.id,

@@ -26,12 +26,22 @@ _BAD_HOST_RE = re.compile(
 )
 _BAD_PATH_RE = re.compile(
     r"(?:"
-    r"favicon|sprite|avatar|profile_images|profile_banner|emoji|wp-emoji|"
+    r"favicon|sprite|profile_images|profile_banner|emoji|wp-emoji|"
+    r"related[-_]?content|cube365-prod|ad[-_]?banner|advert|sponsor|promo|"
     r"spacer|pixel|tracking|1x1|blank\.(?:gif|png)|"
-    r"(?:^|/)(?:logo|icon|badge)s?(?:[-_.][^/]*)?$|\.svg(?:$|\?)"
+    r"/(?:ads?|adserver)/|\.svg(?:$|\?)"
     r")",
     re.I,
 )
+_BAD_BASENAME_RE = re.compile(
+    r"(?:"
+    r"logo|favicon|sprite|avatar|badge|emoji|default|"
+    r"icon(?:[-_.]|$)|(?:^|[-_.])share(?:[-_.]|$)|"
+    r"spacer|pixel|tracking|1x1|blank\."
+    r")",
+    re.I,
+)
+_WP_SIZE_RE = re.compile(r"-\d+x\d+(?=\.[a-z0-9]+$)", re.I)
 _MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+[\"'][^)]*[\"'])?\s*\)")
 _SRCSET_RE = re.compile(r",(?=\s*(?:https?:|//|/))")
 _DESCRIPTOR_RE = re.compile(r"^(\d+(?:\.\d+)?)(w|x)$", re.I)
@@ -74,10 +84,23 @@ def normalize_image_url(url: str | None, base_url: str = "") -> str:
         return ""
     host = parts.netloc.lower()
     path = (parts.path or "").lower()
-    if _BAD_HOST_RE.search(host) or _BAD_PATH_RE.search(path):
+    basename = path.rsplit("/", 1)[-1]
+    if _BAD_HOST_RE.search(host) or _BAD_PATH_RE.search(path) or _BAD_BASENAME_RE.search(basename):
         return ""
     # 详情页是 HTTPS，统一升级为 HTTPS，避免混合内容被浏览器拦截
     return urlunsplit(("https", parts.netloc, parts.path or "/", parts.query, ""))
+
+
+def _dedupe_key(url: str) -> str:
+    """同一图片的不同尺寸变体（WordPress -800x450、-scaled）视为同一张。"""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return url
+    path = parts.path.lower()
+    path = _WP_SIZE_RE.sub("", path)
+    path = re.sub(r"-scaled(?=\.[a-z0-9]+$)", "", path)
+    return f"{parts.netloc.lower()}{path}"
 
 
 def normalize_images(urls, base_url: str = "", limit: int = MAX_IMAGES) -> list[str]:
@@ -91,18 +114,39 @@ def normalize_images(urls, base_url: str = "", limit: int = MAX_IMAGES) -> list[
         if isinstance(item, (list, tuple, set)):
             nested = normalize_images(item, base_url, limit)
             for u in nested:
-                if u not in seen:
-                    seen.add(u)
+                key = _dedupe_key(u)
+                if key not in seen:
+                    seen.add(key)
                     out.append(u)
             continue
         u = normalize_image_url(item, base_url)
-        if not u or u in seen:
+        if not u:
             continue
-        seen.add(u)
+        key = _dedupe_key(u)
+        if key in seen:
+            continue
+        seen.add(key)
         out.append(u)
         if len(out) >= limit:
             break
     return out[:limit]
+
+
+def filter_images_by_regex(
+    images, include_regex: str | None = None, exclude_regex: str | None = None, limit: int = MAX_IMAGES
+) -> list[str]:
+    out: list[str] = []
+    inc = re.compile(include_regex, re.I) if include_regex else None
+    exc = re.compile(exclude_regex, re.I) if exclude_regex else None
+    for u in images or []:
+        if inc and not inc.search(u):
+            continue
+        if exc and exc.search(u):
+            continue
+        out.append(u)
+        if len(out) >= limit:
+            break
+    return out
 
 
 def merge_images(*groups, limit: int = MAX_IMAGES) -> list[str]:
@@ -110,8 +154,9 @@ def merge_images(*groups, limit: int = MAX_IMAGES) -> list[str]:
     seen: set[str] = set()
     for group in groups:
         for u in normalize_images(group, limit=limit):
-            if u not in seen:
-                seen.add(u)
+            key = _dedupe_key(u)
+            if key not in seen:
+                seen.add(key)
                 out.append(u)
                 if len(out) >= limit:
                     return out

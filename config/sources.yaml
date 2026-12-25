@@ -664,6 +664,9 @@ sources:
     tier: 2
     tag_hint: "行业动态"
     max_items_per_run: 8
+    filter:
+      # 过滤站标、相关推荐缩略图与广告横幅，只保留文章主图/正文图
+      exclude_image_regex: 'SA-web-logo|cube365-prod|ad_banner'
 
   - id: aws_ml_blog
     name: "AWS Machine Learning Blog"
@@ -685,6 +688,9 @@ sources:
     tier: 2
     tag_hint: "技术观点"
     max_items_per_run: 4
+    filter:
+      # 过滤社交卡片、站内推荐缩略图、播客小图与报告广告图
+      exclude_image_regex: 'generatedCard|twitterCard|thumbnail-|imgopt\.infoq\.com|smallimage|infoq-trends-report|small-logo'
 
   - id: databricks_blog
     name: "Databricks Blog"
@@ -705,6 +711,9 @@ sources:
     tier: 2
     tag_hint: "行业动态"
     max_items_per_run: 3
+    options:
+      # 每日摘要邮件里的图片多为分享图/赞助商图，与单条话题无关，不抓取配图
+      extract_images: false
 
   - id: cloudflare_ai
     name: "Cloudflare AI Blog"

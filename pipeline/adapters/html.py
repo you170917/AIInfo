@@ -9,7 +9,7 @@ from selectolax.lexbor import LexborHTMLParser
 from pipeline.adapters.base import BaseAdapter, RunContext, parse_datetime, request_with_retry
 from pipeline.clean import canonicalize_url, sha1
 from pipeline.config import HtmlParserConfig, SourceConfig
-from pipeline.images import extract_images_from_html, merge_images
+from pipeline.images import extract_images_from_html, filter_images_by_regex, merge_images
 from pipeline.models import FetchResult, RawItem, SourceState, utcnow
 
 
@@ -207,6 +207,12 @@ class HtmlAdapter(BaseAdapter):
             image_source = content_node if content_node is not None else node
             images = extract_images_from_html(
                 _node_html(image_source), base_url=source.url or base_url, include_meta=False
+            )
+            flt = source.filter or {}
+            images = filter_images_by_regex(
+                images,
+                include_regex=flt.get("include_image_regex"),
+                exclude_regex=flt.get("exclude_image_regex"),
             )
 
             # 日期：节点属性（datetime/data-date/id，如 2026-08-26）或节点文本中的 ISO 日期
@@ -422,7 +428,12 @@ class HtmlAdapter(BaseAdapter):
         meta_images = extract_images_from_html(
             html, base_url=url, include_meta=True, include_inline=False
         )
-        images = merge_images(meta_images, inline_images)
+        flt = source.filter or {}
+        images = filter_images_by_regex(
+            merge_images(meta_images, inline_images),
+            include_regex=flt.get("include_image_regex"),
+            exclude_regex=flt.get("exclude_image_regex"),
+        )
         return RawItem(
             source_id=source.id,
             source_type=source.type,

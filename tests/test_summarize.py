@@ -66,6 +66,9 @@ def test_validate_summary_missing_or_too_long_detail():
     result, errors = validate_summary(valid_payload(detail_zh=""), ENABLED)
     assert result is None
     assert any("detail_zh" in e for e in errors)
+    result, errors = validate_summary(valid_payload(detail_zh="字" * 241), ENABLED)
+    assert result is None
+    assert any("detail_zh" in e for e in errors)
     result, errors = validate_summary(valid_payload(detail_zh="字" * 900), ENABLED)
     assert result is None
     assert any("detail_zh" in e for e in errors)
@@ -85,7 +88,7 @@ def test_validate_summary_accepts_slightly_over_prompt_target():
 
 
 def test_validate_summary_soft_length_flags():
-    result, errors = validate_summary(valid_payload(summary_zh="字" * 200, detail_zh="字" * 600), ENABLED)
+    result, errors = validate_summary(valid_payload(summary_zh="字" * 200, detail_zh="字" * 230), ENABLED)
     assert errors == []
     assert result is not None
     assert "summary_long" in result.flags
@@ -131,7 +134,7 @@ def test_fallback_summary_uses_fallback_tag():
     assert fb.tag == "其他"
     assert len(fb.title_zh) <= 29
     assert 100 <= len(fb.summary_zh) <= 141
-    assert len(fb.detail_zh) >= 200
+    assert 100 <= len(fb.detail_zh) <= 200
 
 
 def test_fallback_summary_strips_html():
@@ -163,6 +166,8 @@ def test_prompts_include_enabled_tags_and_content():
     system = build_system_prompt(TAGS)
     assert "模型发布" in system
     assert "其他" in system
+    assert "160-220" in system
+    assert "240" in system
     item = RawItem(
         source_id="s",
         source_type="rss",

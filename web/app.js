@@ -27,8 +27,8 @@
     more: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>',
     target: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>',
     back: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
-    share: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="M8 7.5L12 3.5l4 4"/><path d="M5 12v6.5A1.5 1.5 0 006.5 20h11a1.5 1.5 0 001.5-1.5V12"/></svg>',
-    bookmark: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.5 3.5h11a1 1 0 011 1V21l-6.5-4.2L5.5 21V4.5a1 1 0 011-1z"/></svg>',
+    share: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V2.5m-3.5 3.5L12 2.5 15.5 6"/><path d="M8 9H6a1.5 1.5 0 00-1.5 1.5V20A1.5 1.5 0 006 21.5h12a1.5 1.5 0 001.5-1.5v-9.5A1.5 1.5 0 0018 9h-2"/></svg>',
+    bookmark: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H6a1 1 0 00-1 1v15l6-4.5 6 4.5v-8M17 2v7m-3.5-3.5h7"/></svg>',
     bookmarkFilled: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.5 3.5h11a1 1 0 011 1V21l-6.5-4.2L5.5 21V4.5a1 1 0 011-1z"/></svg>',
     link: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.5 13.5a4 4 0 005.66 0l3-3a4 4 0 10-5.66-5.66l-1.2 1.2"/><path d="M13.5 10.5a4 4 0 00-5.66 0l-3 3a4 4 0 105.66 5.66l1.2-1.2"/></svg>',
   };
@@ -57,9 +57,6 @@
   function esc(value) {
     return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
-  function escRegExp(s) {
-    return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
   function safeImageUrl(url) {
     const value = String(url || "").trim();
     return /^https?:\/\//i.test(value) ? value : "";
@@ -70,19 +67,13 @@
     if (!safe || !lightbox.hidden) return;
     lightboxImg.src = safe;
     lightbox.hidden = false;
-    requestAnimationFrame(() => lightbox.classList.add("open"));
     document.body.style.overflow = "hidden";
   }
   function closeLightbox() {
-    if (!lightbox || !lightboxImg) return;
-    lightbox.classList.remove("open");
+    if (!lightbox || !lightboxImg || lightbox.hidden) return;
+    lightbox.hidden = true;
+    lightboxImg.removeAttribute("src");
     document.body.style.overflow = "";
-    setTimeout(() => {
-      if (!lightbox.classList.contains("open")) {
-        lightbox.hidden = true;
-        lightboxImg.removeAttribute("src");
-      }
-    }, 180);
   }
   function parseTime(iso) {
     if (!iso) return null;
@@ -209,22 +200,14 @@
 
   // ------------------------------------------------------------------ top bar
   function renderTopbar(kind) {
-    if (kind === "detail") {
-      topSlot.innerHTML = `<header class="topbar">
-        <div class="topbar-inner">
-          <div class="topbar-left"><button class="back-btn" id="backBtn" aria-label="返回">${ICONS.back}</button></div>
-          <div class="topbar-center">话题详情</div>
-          <div class="topbar-right"></div>
-        </div>
-      </header>`;
-      const backBtn = document.getElementById("backBtn");
-      if (backBtn) backBtn.addEventListener("click", goBack);
-      return;
-    }
+    const detail = kind === "detail";
+    const left = detail
+      ? `<button class="back-btn" id="backBtn" aria-label="返回">${ICONS.back}</button>`
+      : '<span class="avatar" aria-hidden="true">AI</span>';
     topSlot.innerHTML = `<header class="topbar">
       <div class="topbar-inner">
-        <div class="topbar-left"><span class="avatar" aria-hidden="true">AI</span></div>
-        <div class="topbar-center">AI Daily</div>
+        <div class="topbar-left">${left}</div>
+        <div class="topbar-center">${detail ? "话题详情" : "AI Daily"}</div>
         <div class="topbar-right">
           <button class="pill-btn" id="menuBtn" aria-label="打开菜单">
             ${ICONS.more}<span class="pill-divider"></span>${ICONS.target}
@@ -232,8 +215,8 @@
         </div>
       </div>
     </header>`;
-    const menuBtn = document.getElementById("menuBtn");
-    if (menuBtn) menuBtn.addEventListener("click", openDrawer);
+    if (detail) document.getElementById("backBtn").addEventListener("click", goBack);
+    document.getElementById("menuBtn").addEventListener("click", openDrawer);
   }
 
   // ------------------------------------------------------------------ drawer
@@ -318,24 +301,10 @@
     }
   }
 
-  function mediaLinksHtml(item) {
-    const raw = Array.isArray(item.links) && item.links.length
-      ? item.links
-      : item.source && item.source.url
-        ? [item.source]
-        : [];
-    const seen = new Set();
-    const links = [];
-    for (const l of raw) {
-      const url = l && l.url ? String(l.url) : "";
-      if (!url || seen.has(url)) continue;
-      seen.add(url);
-      links.push(url);
-    }
-    if (!links.length) return "";
-    return `<span class="meta-sources">${links
-      .map((url) => `<span class="meta-source">${esc(mediaLabel(url))}</span>`)
-      .join('<span class="meta-dot">·</span>')}</span>`;
+  function mediaSummary(item) {
+    const links = Array.isArray(item.links) && item.links.length ? item.links : [item.source];
+    const sources = new Set(links.filter((link) => link?.url).map((link) => mediaLabel(link.url)));
+    return sources.size > 1 ? `${sources.size} 家媒体报道` : [...sources][0] || "";
   }
 
   function clampChars(text, maxChars) {
@@ -346,18 +315,16 @@
 
   function cardHtml(item) {
     if (item.is_ad) return adCardHtml(item);
-    const sources = mediaLinksHtml(item);
-    // 移动端约 2 行标题 / 4 行摘要；桌面端卡片更宽，保留更多文字
+    const sources = mediaSummary(item);
     const wide = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 900px)").matches;
-    const title = clampChars(item.title, wide ? 64 : 34);
-    const summary = clampChars(item.summary, wide ? 200 : 92);
+    const summary = clampChars(item.summary, wide ? 200 : 160);
     return `<article class="card" data-id="${esc(item.id)}" tabindex="0" role="link" aria-label="${esc(item.title)}">
-      <h2 class="card-title">${esc(title)}</h2>
+      <h2 class="card-title">${esc(item.title)}</h2>
       <p class="card-summary">${esc(summary)}</p>
       <div class="card-meta">
         <div class="meta-left">
           <span>${esc(timeAgo(item.published_at))}</span>
-          ${sources ? `<span class="meta-dot">·</span>${sources}` : ""}
+          ${sources ? `<span class="meta-source">${esc(sources)}</span>` : ""}
         </div>
         <button class="icon-btn share-btn" data-share="${esc(item.id)}" aria-label="分享">${ICONS.share}</button>
       </div>
@@ -433,7 +400,7 @@
 
   async function loadMore() {
     const f = state.feed;
-    if (f.loading || !f.hasMore) return;
+    if (state.route !== "feed" || f.loading || !f.hasMore) return;
     f.loading = true;
     const rid = f.requestId;
     const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
@@ -453,10 +420,11 @@
       f.hasMore = !!data.has_more && !!f.cursor;
       f.loaded = true;
       f.loading = false;
-      renderFeedDom();
+      if (state.route === "feed") renderFeedDom();
     } catch (err) {
       if (rid !== state.feed.requestId) return;
       f.loading = false;
+      if (state.route !== "feed") return;
       if (!f.loaded) {
         app.innerHTML = `<div class="feed"><div class="feed-error">
           <div>内容加载失败：${esc(err.message || "未知错误")}</div>
@@ -513,8 +481,7 @@
     closeDrawer();
     if (restore && state.feed.loaded) {
       renderFeedDom();
-      const y = state.feed.scrollY || 0;
-      requestAnimationFrame(() => window.scrollTo(0, y));
+      window.scrollTo(0, state.feed.scrollY);
     } else {
       resetFeed(state.feed.tag);
       renderFeedDom({ skeleton: true });
@@ -612,6 +579,7 @@
   }
 
   async function showTopic(id, { fromPop = false } = {}) {
+    if (state.route === "feed") state.feed.scrollY = window.scrollY;
     closeLightbox();
     state.route = "topic";
     document.body.classList.add("detail-mode");
@@ -647,7 +615,6 @@
   }
 
   function openTopic(id) {
-    if (state.route !== "topic") state.feed.scrollY = window.scrollY;
     history.pushState({ topic: String(id), fromFeed: true }, "", `/topic/${encodeURIComponent(id)}`);
     showTopic(String(id));
   }
@@ -696,6 +663,7 @@
   }
 
   function init() {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     initDrawer();
     initLightbox();
     window.addEventListener("popstate", () => {

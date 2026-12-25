@@ -31,7 +31,7 @@ llm:
   model: deepseek-flash            # 可被环境变量 LLM_MODEL / MODEL 覆盖
   fallback_model: ""
   temperature: 0.2
-  max_output_tokens: 2000          # 输出含卡片摘要 + 话题正文（250-500 字），需留足预算
+  max_output_tokens: 2000          # 输出含卡片摘要 + 话题正文（约 160-220 字，上限 240 字），需留足预算
   extra_body:
     thinking: { type: disabled }   # 信息摘要任务无需深度思考，关闭后更快更省；如换模型不支持请清空此项
 

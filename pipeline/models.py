@@ -62,7 +62,7 @@ class SummaryResult(BaseModel):
     is_ai_related: bool = True
     title_zh: str
     summary_zh: str = ""          # 卡片摘要（多句、100-160 字符目标）
-    detail_zh: str = ""           # 话题正文（详情页，250-500 字符目标）
+    detail_zh: str = ""           # 话题正文（详情页，160-220 字符目标，硬上限 240）
     tag: str = ""
     importance: int = 3
     entities: list[str] = Field(default_factory=list)

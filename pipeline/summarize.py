@@ -118,15 +118,15 @@ def validate_summary(data: dict, enabled_tags: list[str]) -> tuple[SummaryResult
             flags.append("summary_short")
         elif len(summary) > 180:
             flags.append("summary_long")
-    # 话题正文：目标 250-500 字符；硬范围 60-800（软超长/过短仅标记）
+    # 话题正文：目标 160-220 字符，硬上限 240（超长要求 AI 重写压缩）；硬下限 60
     if not detail:
         errors.append("detail_zh 为空")
-    elif not (60 <= len(detail) <= 800):
+    elif not (60 <= len(detail) <= 240):
         errors.append(f"detail_zh 长度不合格({len(detail)}字)")
     else:
-        if len(detail) < 200:
+        if len(detail) < 140:
             flags.append("detail_short")
-        elif len(detail) > 560:
+        elif len(detail) > 220:
             flags.append("detail_long")
     if tag not in enabled_tags:
         errors.append(f"tag 不在枚举内: {tag!r}")
@@ -172,13 +172,24 @@ def check_numbers(summary: str, source_text: str) -> bool:
     return True
 
 
+def _truncate_detail(text: str, limit: int = 200) -> str:
+    """兜底正文也控制在详情页上限附近：优先在句末截断，否则硬截断加省略号。"""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    boundary = max(cut.rfind(ch) for ch in "。！？!?；;.")
+    if boundary >= limit // 2:
+        return cut[: boundary + 1]
+    return cut[: limit - 1].rstrip() + "…"
+
+
 def fallback_summary(event: Event, tags: TagsFile, reason: str = "fallback") -> SummaryResult:
     p = event.primary
     raw_title = (p.title or "").strip()
     title = raw_title if len(raw_title) <= 28 else raw_title[:27] + "…"
     text = re.sub(r"\s+", " ", strip_embedded_html(p.content_text or raw_title)).strip()
     summary = text[:140] + ("…" if len(text) > 140 else "")
-    detail = text[:480] + ("…" if len(text) > 480 else "")
+    detail = _truncate_detail(text, limit=200)
     return SummaryResult(
         is_ai_related=True,
         title_zh=title,
@@ -246,7 +257,7 @@ def summarize_event(
                 "\n\n【修正要求】上一次输出不合格："
                 + "；".join(errors)
                 + "。请重新输出严格 JSON 对象并补齐所有字段：title_zh 不超过 28 个字符，summary_zh 为 100-160 个字符的卡片摘要，"
-                "detail_zh 为 250-500 个字符的话题正文（中英文、数字、标点都计入），tag 必须从枚举中选择，highlights 必须取自输出原文。"
+                "detail_zh 为 160-220 个字符的话题正文（最多不超过 240 个字符，中英文、数字、标点都计入），tag 必须从枚举中选择，highlights 必须取自输出原文。"
             )
 
     fb = fallback_summary(event, tags, reason="fallback")

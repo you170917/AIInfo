@@ -319,8 +319,8 @@
     if (vw >= 900) return 140;
     if (vw > 480) return 110;
     const rem = Math.max(15, Math.min(18, vw * 0.04267));
-    const charsPerLine = (vw - 4.125 * rem) / (1.03 * rem);
-    return Math.max(60, Math.min(110, Math.floor(charsPerLine * 6) - 2));
+    const perLine = Math.floor((vw - 4.125 * rem) / (1.03 * rem));
+    return Math.max(60, Math.min(106, perLine * 6 - 2));
   }
 
   function cardHtml(item) {

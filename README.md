@@ -8,7 +8,7 @@
 - 仓库：https://github.com/you170917/AIInfo （公开）
 - **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每 10 分钟触发（网站源 10 分钟增量、X 源 60 分钟增量）+ TwittrAPI X 数据源；
 - **M3**：`/api/news`、`/api/news/:id`、`/api/tags` + Web/H5 前端（`web/`，悬浮卡片流 + 话题详情页，不展示标签与话题追踪），部署到 Cloudflare Pages；
-- **内容**：卡片摘要 `summary_zh`（2-4 句 100-160 字）+ 话题正文 `detail_zh`（2-4 句 160-220 字，硬上限 240 字；素材较长时由 AI 压缩提炼，超长自动打回重写）+ 高亮词 `highlights` + 详情页配图 `images`（优先保留大模型能力评测、评分对比、榜单排名、性能/成本对比与模型发布评分图，以及 AI 架构/流程图；最多 8 张，点击查看大图）；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
+- **内容**：卡片摘要 `summary_zh`（2-3 句 70-100 字，最多 110 字，信息流卡片最多约 6 行）+ 话题正文 `detail_zh`（2-4 句 160-220 字，硬上限 240 字；素材较长时由 AI 压缩提炼，超长自动打回重写）+ 高亮词 `highlights` + 详情页配图 `images`（优先保留大模型能力评测、评分对比、榜单排名、性能/成本对比与模型发布评分图，以及 AI 架构/流程图；最多 8 张，点击查看大图）；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
 
 ## 管线运行模式
 
@@ -70,7 +70,7 @@ npx wrangler pages deploy . --project-name ai-daily --branch main   # 得到 htt
 ## Web/H5 前端（`web/`）
 
 无构建依赖的静态 SPA（原生 ES2020 + CSS），可直接由 Cloudflare Pages 托管：
-- `/`：悬浮卡片信息流（标题、多句摘要 4 行截断、相对时间、`N 家媒体报道`、分享、骨架屏、无限滚动；不展示标签）
+- `/`：悬浮卡片信息流（标题、卡片摘要约 100 字/最多 6 行截断、相对时间、`N 家媒体报道`、分享、骨架屏、无限滚动；不展示标签）
 - `/topic/:id`：话题详情页（返回、长标题、约 200 字正文、配图画廊与大图查看、收藏/分享、来源链接卡片；不展示话题追踪）
 - 本地预览：`python -m http.server 8788`（`web/` 目录），打开 `http://127.0.0.1:8788/?api=http://127.0.0.1:8787`（把 `api` 参数指向本地 Worker）。
 

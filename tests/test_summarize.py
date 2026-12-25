@@ -81,14 +81,14 @@ def test_validate_summary_too_long_summary():
 
 
 def test_validate_summary_accepts_slightly_over_prompt_target():
-    result, errors = validate_summary(valid_payload(summary_zh="字" * 207), ENABLED)
+    result, errors = validate_summary(valid_payload(summary_zh="字" * 125), ENABLED)
     assert errors == []
     assert result is not None
     assert "summary_long" in result.flags
 
 
 def test_validate_summary_soft_length_flags():
-    result, errors = validate_summary(valid_payload(summary_zh="字" * 200, detail_zh="字" * 230), ENABLED)
+    result, errors = validate_summary(valid_payload(summary_zh="字" * 125, detail_zh="字" * 230), ENABLED)
     assert errors == []
     assert result is not None
     assert "summary_long" in result.flags
@@ -168,6 +168,7 @@ def test_prompts_include_enabled_tags_and_content():
     assert "其他" in system
     assert "160-220" in system
     assert "240" in system
+    assert "70-100" in system
     item = RawItem(
         source_id="s",
         source_type="rss",

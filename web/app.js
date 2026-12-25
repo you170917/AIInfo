@@ -313,11 +313,20 @@
     return chars.slice(0, maxChars).join("") + "…";
   }
 
+  // 信息流卡片摘要控制在 5-6 行以内：按当前视口下每行可容纳的中文字符数换算
+  function summaryClampLimit() {
+    const vw = window.innerWidth || 390;
+    if (vw >= 900) return 140;
+    if (vw > 480) return 110;
+    const rem = Math.max(15, Math.min(18, vw * 0.04267));
+    const charsPerLine = (vw - 4.125 * rem) / (1.03 * rem);
+    return Math.max(60, Math.min(110, Math.floor(charsPerLine * 6) - 2));
+  }
+
   function cardHtml(item) {
     if (item.is_ad) return adCardHtml(item);
     const sources = mediaSummary(item);
-    const wide = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 900px)").matches;
-    const summary = clampChars(item.summary, wide ? 200 : 160);
+    const summary = clampChars(item.summary, summaryClampLimit());
     return `<article class="card" data-id="${esc(item.id)}" tabindex="0" role="link" aria-label="${esc(item.title)}">
       <h2 class="card-title">${esc(item.title)}</h2>
       <p class="card-summary">${esc(summary)}</p>

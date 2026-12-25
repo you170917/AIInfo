@@ -108,15 +108,15 @@ def validate_summary(data: dict, enabled_tags: list[str]) -> tuple[SummaryResult
         errors.append(f"title_zh 过长({len(title)}字)")
     elif len(title) > 30:
         flags.append("title_long")
-    # 卡片摘要：目标 100-160 字符；硬范围 20-240（略放宽避免 200 字附近被整条 reject 触发 fallback）
+    # 卡片摘要：目标 70-100 字符，最多不超过 110（适配信息流卡片 5-6 行）；硬范围 20-140
     if not summary:
         errors.append("summary_zh 为空")
-    elif not (20 <= len(summary) <= 240):
+    elif not (20 <= len(summary) <= 140):
         errors.append(f"summary_zh 长度不合格({len(summary)}字)")
     else:
-        if len(summary) < 80:
+        if len(summary) < 50:
             flags.append("summary_short")
-        elif len(summary) > 180:
+        elif len(summary) > 110:
             flags.append("summary_long")
     # 话题正文：目标 160-220 字符，硬上限 240（超长要求 AI 重写压缩）；硬下限 60
     if not detail:
@@ -188,7 +188,7 @@ def fallback_summary(event: Event, tags: TagsFile, reason: str = "fallback") -> 
     raw_title = (p.title or "").strip()
     title = raw_title if len(raw_title) <= 28 else raw_title[:27] + "…"
     text = re.sub(r"\s+", " ", strip_embedded_html(p.content_text or raw_title)).strip()
-    summary = text[:140] + ("…" if len(text) > 140 else "")
+    summary = text[:100] + ("…" if len(text) > 100 else "")
     detail = _truncate_detail(text, limit=200)
     return SummaryResult(
         is_ai_related=True,
@@ -256,7 +256,7 @@ def summarize_event(
             feedback = (
                 "\n\n【修正要求】上一次输出不合格："
                 + "；".join(errors)
-                + "。请重新输出严格 JSON 对象并补齐所有字段：title_zh 不超过 28 个字符，summary_zh 为 100-160 个字符的卡片摘要，"
+                + "。请重新输出严格 JSON 对象并补齐所有字段：title_zh 不超过 28 个字符，summary_zh 为 70-100 个字符的卡片摘要（最多不超过 110 个字符），"
                 "detail_zh 为 160-220 个字符的话题正文（最多不超过 240 个字符，中英文、数字、标点都计入），tag 必须从枚举中选择，highlights 必须取自输出原文。"
             )
 

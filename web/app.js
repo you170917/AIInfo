@@ -274,10 +274,17 @@
     </div>`;
   }
 
+  // 中英文/数字之间统一保留一个半角空格（信息流卡片排版）
+  function spaceCjkLatin(text) {
+    return String(text || "")
+      .replace(/([\u3400-\u4dbf\u4e00-\u9fff])[ \t\u00a0\u3000]*([A-Za-z0-9])/g, "$1 $2")
+      .replace(/([A-Za-z0-9])[ \t\u00a0\u3000]*([\u3400-\u4dbf\u4e00-\u9fff])/g, "$1 $2");
+  }
+
   function adCardHtml(item) {
     const ad = item.ad && typeof item.ad === "object" ? item.ad : {};
-    const title = ad.title || item.title || "推广内容";
-    const summary = ad.summary || item.summary || "";
+    const title = spaceCjkLatin(ad.title || item.title || "推广内容");
+    const summary = spaceCjkLatin(ad.summary || item.summary || "");
     return `<article class="card card-ad" data-ad-url="${esc(item.source && item.source.url ? item.source.url : "")}">
       <span class="ad-badge">Ad</span>
       <h2 class="card-title">${esc(title)}</h2>
@@ -326,9 +333,10 @@
   function cardHtml(item) {
     if (item.is_ad) return adCardHtml(item);
     const sources = mediaSummary(item);
-    const summary = clampChars(item.summary, summaryClampLimit());
-    return `<article class="card" data-id="${esc(item.id)}" tabindex="0" role="link" aria-label="${esc(item.title)}">
-      <h2 class="card-title">${esc(item.title)}</h2>
+    const title = spaceCjkLatin(item.title);
+    const summary = clampChars(spaceCjkLatin(item.summary), summaryClampLimit());
+    return `<article class="card" data-id="${esc(item.id)}" tabindex="0" role="link" aria-label="${esc(title)}">
+      <h2 class="card-title">${esc(title)}</h2>
       <p class="card-summary">${esc(summary)}</p>
       <div class="card-meta">
         <div class="meta-left">

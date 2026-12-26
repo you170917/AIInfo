@@ -82,6 +82,25 @@ def test_clean_item_converts_published_at_to_beijing_time():
     assert cleaned.published_at.isoformat() == "2026-12-23T19:00:00+08:00"
 
 
+def test_clean_item_clamps_future_published_at_to_fetched_at():
+    from datetime import datetime, timezone
+
+    item = RawItem(
+        source_id="sakana_ai_blog",
+        source_type="rss",
+        external_id="future-post",
+        url="https://example.com/future",
+        title="Scheduled post",
+        content_text="Body",
+        published_at=datetime(2026, 12, 27, 15, 0, tzinfo=timezone.utc),
+        fetched_at=datetime(2026, 12, 25, 1, 15, tzinfo=timezone.utc),
+    )
+    cleaned = clean_item(item)
+    assert cleaned.published_at is not None
+    assert cleaned.published_at.isoformat() == "2026-12-25T09:15:00+08:00"
+    assert cleaned.time_estimated is True
+
+
 def test_payload_published_at_serialized_as_beijing_iso():
     from datetime import datetime, timezone
     from pipeline.run import _iso_beijing

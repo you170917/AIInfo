@@ -40,6 +40,7 @@ CJK_RE = re.compile(r"[一-鿿]")
 WS_RE = re.compile(r"[ \t ]+")
 NL_RE = re.compile(r"\n{3,}")
 TITLE_SUFFIX_RE = re.compile(r"\s+[|\-–—·]\s+([^|\-–—·]{1,30})$")
+FUTURE_TOLERANCE = timedelta(minutes=5)
 
 
 def sha1(text: str) -> str:
@@ -193,12 +194,22 @@ def clean_item(item: RawItem) -> RawItem:
     title = clean_title(item.title, item.extra.get("site_name") if item.extra else None)
     content = truncate_content(html_to_text(item.content_text)) if item.content_text else ""
     language = detect_language(title + " " + content)
+    fetched_beijing = to_beijing(fetched_at)
     if item.published_at is None:
-        published_at = to_beijing(fetched_at)
+        published_at = fetched_beijing
         time_estimated = True
     else:
-        published_at = to_beijing(item.published_at)
-        time_estimated = item.time_estimated
+        raw_published = item.published_at
+        if raw_published.tzinfo is None:
+            raw_published = raw_published.replace(tzinfo=timezone.utc)
+        fetched_utc = fetched_beijing.astimezone(timezone.utc)
+        if raw_published > fetched_utc + FUTURE_TOLERANCE:
+            # 预发布/源站时间错误会产生未来时间，按抓取时间兜底，避免长期置顶信息流
+            published_at = fetched_beijing
+            time_estimated = True
+        else:
+            published_at = to_beijing(raw_published)
+            time_estimated = item.time_estimated
     raw_id = item.raw_id or sha1(f"{item.source_id}:{item.external_id or canonical or title}")
     images = normalize_images(item.images or [], base_url=item.url or canonical)
     return item.model_copy(

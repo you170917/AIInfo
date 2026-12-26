@@ -50,6 +50,10 @@ def get_provider(cfg: "XProviderConfig") -> XProvider:
         from pipeline.x_providers.twittrapi import TwittrApiProvider
 
         return TwittrApiProvider()
+    if ptype == "xfeedapi":
+        from pipeline.x_providers.xfeedapi import XFeedApiProvider
+
+        return XFeedApiProvider()
     raise RuntimeError(f"未知的 x_provider.type={ptype!r}")
 
 
@@ -59,6 +63,8 @@ def x_provider_available(cfg: "XProviderConfig") -> bool:
         return False
     if ptype == "twittrapi":
         return bool(os.environ.get("TWITTRAPI_API_KEY", "").strip())
+    if ptype == "xfeedapi":
+        return bool(os.environ.get("XFEEDAPI_API_KEY", "").strip())
     if ptype == "socialdata":
         return bool(os.environ.get("SOCIALDATA_API_KEY", "").strip())
     if ptype in ("third_party", "rsshub"):

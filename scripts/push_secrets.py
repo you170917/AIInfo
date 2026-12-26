@@ -63,6 +63,7 @@ def main() -> int:
         "LLM_MODEL": env.get("LLM_MODEL") or env.get("MODEL", ""),
         "SOCIALDATA_API_KEY": env.get("SOCIALDATA_API_KEY", ""),
         "TWITTRAPI_API_KEY": env.get("TWITTRAPI_API_KEY", ""),
+        "XFEEDAPI_API_KEY": env.get("XFEEDAPI_API_KEY", ""),
         "INTERNAL_TOKEN": tokens["INTERNAL_TOKEN"],
         "ADMIN_TOKEN": tokens["ADMIN_TOKEN"],
     }

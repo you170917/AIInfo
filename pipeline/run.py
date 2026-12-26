@@ -121,14 +121,29 @@ def _fetch_x_batch(
         since_dt = min(last_times)
     since_time = int(since_dt.timestamp()) - 300  # 5 分钟重叠防漏
 
+    # 按条计费的 Provider（如 XFeedAPI）按每个账号各自的 last_published_at 计算增量窗口，
+    # 避免某个长期不发推的账号把整组 since_time 拖得很早而重复计费。
+    since_by_source: dict[str, int] = {}
+    floor_dt = now - timedelta(days=7)  # 更早推文会被 max_age_days 过滤，不再回溯
+    for rt in group:
+        last = rt.state.last_published_at
+        base_dt = last if last else (now - timedelta(hours=lookback_hours))
+        if base_dt < floor_dt:
+            base_dt = floor_dt
+        since_by_source[rt.config.id] = int(base_dt.timestamp()) - 300
+
     try:
-        items, errors = provider.fetch_many([rt.config for rt in group], since_time, ctx)
+        if getattr(provider, "per_source_since_time", False):
+            items, errors = provider.fetch_many([rt.config for rt in group], since_by_source, ctx)
+        else:
+            items, errors = provider.fetch_many([rt.config for rt in group], since_time, ctx)
     except Exception as exc:
         items, errors = [], [f"X 批量采集异常: {type(exc).__name__}: {exc}"]
 
     by_source: dict[str, list[RawItem]] = {}
     for it in items:
         by_source.setdefault(it.source_id, []).append(it)
+    per_source_errors = getattr(provider, "errors_by_source", None) or {}
 
     for rt in group:
         sid = rt.config.id
@@ -153,7 +168,8 @@ def _fetch_x_batch(
                 newest_dt = max(published)
                 if state.last_published_at is None or newest_dt > state.last_published_at:
                     state.last_published_at = newest_dt
-        out[sid] = (candidates, state, list(errors))
+        sid_errors = list(errors) + list(per_source_errors.get(sid, []))
+        out[sid] = (candidates, state, sid_errors)
     return out
 
 

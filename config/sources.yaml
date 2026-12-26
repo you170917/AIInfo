@@ -15,17 +15,18 @@ defaults:
   timeout_sec: 20
   max_items_per_run: 20
 
-# X（Twitter）数据源：TwittrAPI（https://www.twittrapi.com，$0.0001/次调用，试验额度 $0.50，3 请求/秒）
-# 使用 trial 可用的批量时间线接口 /user/tweets/for/users（一次最多 20 个用户，按用户计费），
-# 按 since_time + seen_ids 做增量过滤；密钥来自环境变量 TWITTRAPI_API_KEY（见详案 2.3）
+# X（Twitter）数据源：XFeedAPI（https://xfeedapi.com，支付宝充值，$1=100,000 credits，永不失效）
+# 用户时间线 /twitter/user/tweets 按返回推文计费：12 credits/条、非空请求最低 30 credits，
+# 支持 sinceTime 服务端增量；每个启用账号 1 次请求（按各自 last_published_at 计算 sinceTime）。
+# 密钥来自环境变量 XFEEDAPI_API_KEY；旧 TwittrAPI 不再充值（不支持支付宝），provider 仍保留在仓库。
 x_provider:
-  type: twittrapi       # none | twittrapi | socialdata | third_party | rsshub | official
+  type: xfeedapi        # none | xfeedapi | twittrapi | socialdata | third_party | rsshub | official
   monthly_budget_usd: 10
-  max_requests_per_run: 3      # 每轮最多 3 个请求（20 个启用账号正好 1 个批量请求覆盖）
+  max_requests_per_run: 32     # 每轮 27 个启用账号各 1 次请求 + 少量余量
   max_tweets_per_run: 200
   first_run_lookback_hours: 24
-  count_per_user: 20
-  min_request_interval_sec: 0.4  # 3 req/s 限制下的请求间隔
+  count_per_user: 20           # 仅 TwittrAPI 使用
+  min_request_interval_sec: 0.3  # XFeedAPI Starter（$10 档）4 QPS / 6 并发 → 0.3s 间隔（试用档 0.2 QPS 时为 5.1）
 
 llm:
   model: deepseek-flash            # 可被环境变量 LLM_MODEL / MODEL 覆盖
@@ -1357,7 +1358,7 @@ sources:
     options: { user_id: "2074186776130859008" }
     vendor: "xAI"
     tier: 0
-    enabled: true
+    enabled: false          # @xai 已变为 protected 空账号（简介 "Now at @SpaceXAI"），时间线接口 404；2026-12-26 停用
 
   - id: x_elonmusk
     name: "Elon Musk (@elonmusk)"

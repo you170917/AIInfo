@@ -6,7 +6,7 @@
 - 线上前端（Cloudflare Pages）：https://ai-daily-c65.pages.dev
 - 线上 API（Cloudflare Worker）：https://ai-daily-api.ai-daily-you170917.workers.dev （前端通过 Pages Function 同源代理 `/api/*`）
 - 仓库：https://github.com/you170917/AIInfo （公开）
-- **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每 10 分钟触发（网站源 10 分钟增量、X 源 60 分钟增量）+ TwittrAPI X 数据源；
+- **M2**：Cloudflare Worker + D1（`workers/`）+ GitHub Actions 每 10 分钟触发（网站源 10 分钟增量、X 源 60 分钟增量）+ XFeedAPI X 数据源；
 - **M3**：`/api/news`、`/api/news/:id`、`/api/tags` + Web/H5 前端（`web/`，悬浮卡片流 + 话题详情页，不展示标签与话题追踪），部署到 Cloudflare Pages；
 - **内容**：卡片摘要 `summary_zh`（2-3 句 70-100 字，最多 110 字，信息流卡片最多约 6 行）+ 话题正文 `detail_zh`（2-4 句 160-220 字，硬上限 240 字；素材较长时由 AI 压缩提炼，超长自动打回重写）+ 高亮词 `highlights` + 详情页配图 `images`（优先保留大模型能力评测、评分对比、榜单排名、性能/成本对比与模型发布评分图，以及 AI 架构/流程图；最多 8 张，点击查看大图）；S2.5 正文补全（原文 / GitHub README / HF 模型卡）；DeepSeek 推理模式已关闭（`thinking: {type: disabled}`）。
 
@@ -89,16 +89,17 @@ python -m pipeline sources remove  x_karpathy
 
 配置文件 `config/sources.yaml`（推荐，带注释与 review）。YAML 是声明基线；线上可通过管理 API 临时增删/停用（写入 D1 `override_status`，YAML 同步不会覆盖）。
 
-### X（Twitter）数据源：TwittrAPI
+### X（Twitter）数据源：XFeedAPI
 
-`config/sources.yaml` 中 `x_provider.type: twittrapi`，密钥来自 `TWITTRAPI_API_KEY`（https://www.twittrapi.com ，$0.0001/次调用，新账号 $0.50 试用额度，速率 3 请求/秒）。
-- TwittrAPI 的 `/search` 需要首次充值后才可用，所以采用 trial 可用的批量时间线接口 `GET /user/tweets/for/users?userIds=...&count=20&format=simple`（一次最多 20 个用户，**按用户计费**：28 个启用账号每小时 2 个批量请求，约 $0.067/天，约 $2/月，在 $10 月预算内）。
-- 各账号的数字 `user_id` 已预先解析并写入 `config/sources.yaml` 的 `options.user_id`（MiniMax 官方 handle 已更正为 `@MiniMax__AI`）；缺失时会自动按 handle 查询。
-- 接口没有 `since_id`，返回后按 `since_time` + 各源 `seen_ids` 做增量过滤，并排除回复/转推；推文 `media` 中的照片/视频封面会写入 `images`。[@elonmusk](https://x.com/elonmusk) 默认停用；28 个启用账号 = 12 个官方/负责人 + 5 个 AI 工具（Perplexity/Kimi/ElevenLabs/Runway/Suno）+ 3 个视觉/小模型账号（Ultralytics/Roboflow/Ai2）+ 8 个高频研究/工程账号（ArtificialAnlys/swyx/minchoi/simonw/_akhaliq/huggingface/arankomatsuzaki/_jasonwei），每小时 2 个批量请求覆盖（上限 3）。
+`config/sources.yaml` 中 `x_provider.type: xfeedapi`，密钥来自 `XFEEDAPI_API_KEY`（https://xfeedapi.com ，支持支付宝充值，$1 = 100,000 credits，永不过期；Starter $10 起）。
+- 使用用户时间线接口 `GET /twitter/user/tweets?userId=...&includeReplies=false&sinceTime=...`：按返回推文计费（12 credits/条，非空请求最低 30 credits；4xx/5xx 与空结果不扣费，付费档每个自然日非搜索空结果前 30 次免费、之后 25 credits/次；缓存命中半价）；服务端按 `sinceTime` 增量，每个账号 1 次请求。
+- 每个启用账号的 `sinceTime` 取各自 `last_published_at`（-5 分钟重叠，最多回溯 7 天；首次回溯 24 小时）；返回后再按各源 `seen_ids` 去重并排除回复/转推；推文 `media` 中的照片/视频封面、引用推文配图会写入 `images`。
+- 各账号的数字 `user_id` 预先写在 `config/sources.yaml` 的 `options.user_id`（缺失时退回 handle）。27 个启用账号 = 11 个官方/负责人 + 5 个 AI 工具（Perplexity/Kimi/ElevenLabs/Runway/Suno）+ 3 个视觉/小模型账号（Ultralytics/Roboflow/Ai2）+ 8 个高频研究/工程账号（ArtificialAnlys/swyx/minchoi/simonw/_akhaliq/huggingface/arankomatsuzaki/_jasonwei）；[@elonmusk](https://x.com/elonmusk)、[@xai](https://x.ai)（已变为 protected 空账号）停用。每小时 27 次单账号请求，按 0.3s 间隔串行（Starter 4 QPS/6 并发，单轮上限 32 请求、200 条推文），实测估算约 $4–6/月，在 $10 月预算内。
+- 旧 TwittrAPI provider（`pipeline/x_providers/twittrapi.py`，不支持支付宝充值）与 SocialData provider 保留在仓库但不再启用。
 
 ### 新增信源（2026-12-22 / 12-23 / 12-24 / 12-25）
 
-共 130 个信源（启用 128）：非 X 网站/API 源 101 个（含 1 个停用 `import_ai`）+ X 源 29 个（28 启用，`@elonmusk` 停用）。除原有厂商官方博客与 X 外，新增：
+共 130 个信源（启用 127）：非 X 网站/API 源 101 个（含 1 个停用 `import_ai`）+ X 源 29 个（27 启用，`@elonmusk`、`@xai` 停用）。除原有厂商官方博客与 X 外，新增：
 - **AI 工具/产品更新**：Cursor Changelog、Ollama Blog、GitHub Copilot Changelog、GitHub Blog AI & ML、Hugging Face Blog、Product Hunt · AI、Claude Code Releases（过滤纯 bugfix 版本）、Vercel Changelog、Codex Changelog & Releases、OpenCode Changelog、Pi Coding Agent Changelog；
 - **厂商官方**：Meta AI Blog（HTML，官方 RSS 非良构）、Mistral AI News（HTML）、Kimi Research Blog（`www.kimi.com/blog/`）、Kimi 资讯（`www.kimi.com/news/`）、Z.ai Release Notes（HTML 单页多条目解析）、Cohere Blog、ByteDance Seed Blog（JSON API）、Black Forest Labs Blog、Sakana AI Blog、阶跃星辰 StepFun News（SPA bundle 解析）、AI21 Labs Blog、LG AI Research Blog（JSON API）、Thinking Machines Lab（Connectionism 博客 + News）、Cognition Blog、Kyutai Blog、腾讯混元（JSON API）、TypeSafe AI Blog (JEV)、小米 MiMo 模型更新；
 - **高质量 AI 媒体/独立博客**：Simon Willison、Latent Space、One Useful Thing、Interconnects、Ahead of AI（Sebastian Raschka）、TechCrunch AI、The Verge AI、MIT Technology Review AI、Import AI（Substack 对 Actions IP 返回 Cloudflare 403，暂 `enabled: false`）；
@@ -111,7 +112,7 @@ python -m pipeline sources remove  x_karpathy
 - **高频 AI 研究 / 工程 / 工具 X 账号**（2026-12-25）：ArtificialAnlys、swyx、minchoi、simonw、_akhaliq、huggingface、arankomatsuzaki、_jasonwei（24h 实测发帖量 3-12 条）；HF Daily Papers 单日抓取上限 20→30；修复 `json_api` 适配器按 `seen_ids` 去重，避免每轮重复返回旧内容；
 - **详情页配图**（2026-12-25）：新增 `pipeline/images.py`，从 RSS/HTML/JSON API/X/正文补全抽取并清洗图片（过滤头像/logo/badge/SVG/统计像素/广告横幅/相关推荐图），再按局部上下文（alt/figcaption/相邻文字/文件名/推文正文）做相关性筛选：优先保留评测、评分对比、榜单排名、性能指标、新模型发布评分图与 AI 架构/流程图；`x_artificial_anlys` 作为纯评测账号使用 `image_policy: always`；写入 D1 `items.images_json`，`/api/news/:id` 返回 `images`，Web 详情页支持配图画廊与大图查看；线上需执行 `workers/migrations/20261225_add_item_images.sql`。
 
-抓取频率：`defaults.fetch_interval_min: 10`（所有网站/API 源 10 分钟增量），每个 X 源显式 `fetch_interval_min: 60`（每小时一次；28 个启用账号分 2 个批量请求，单轮上限 3）；全部网站/API 源统一 10 分钟增量。
+抓取频率：`defaults.fetch_interval_min: 10`（所有网站/API 源 10 分钟增量），每个 X 源显式 `fetch_interval_min: 60`（每小时一次；27 个启用账号各 1 次请求，XFeedAPI 按 0.3s 间隔串行）；全部网站/API 源统一 10 分钟增量。
 定时任务：GitHub Actions `cron: "*/10 * * * *"`；Worker Cron `"5-59/10 * * * *"` 错峰兜底（每 10 分钟检查，9 分钟内无运行则由 `GITHUB_DISPATCH_TOKEN` 触发 `workflow_dispatch`）。
 
 ### 反爬抓取策略（`pipeline/fetcher.py`）
@@ -130,7 +131,7 @@ python -m pipeline sources remove  x_karpathy
 config/            sources.yaml（信源） tags.yaml（标签） pipeline.yaml（阈值/权重/正文补全）
 pipeline/
   adapters/        rss / html / json_api / stepfun / github_releases / github_trending / hn / huggingface / x_account
-  x_providers/     twittrapi（当前）/ socialdata（备用）/ third_party / rsshub
+  x_providers/     xfeedapi（当前）/ twittrapi（旧）/ socialdata（备用）/ third_party / rsshub
   dedup/           simhash、本地聚类、跨轮去重（crossrun）、LLM 跨语言同事件判定
   prompts/         摘要 Prompt v3（卡片摘要 + 话题正文）、去重 Prompt
   clean.py images.py enrich.py score.py summarize.py llm_client.py run.py cli.py
